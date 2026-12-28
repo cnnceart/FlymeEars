@@ -3,38 +3,33 @@
 **让第三方蓝牙耳机在 Flyme 上获得魅族耳机的系统级体验。**
 
 <p>
-  <img alt="version" src="https://img.shields.io/badge/version-1.0.0-blue?style=flat-square">
+  <img alt="version" src="https://img.shields.io/badge/version-2.0.0-blue?style=flat-square">
   <img alt="license" src="https://img.shields.io/badge/license-GPL--3.0--only-blue?style=flat-square">
   <img alt="platform" src="https://img.shields.io/badge/platform-Android%2012%2B-green?style=flat-square">
   <img alt="framework" src="https://img.shields.io/badge/framework-LSPosed-orange?style=flat-square">
 </p>
 
-FlymeEars 是一个 LSPosed 模块：它通过耳机私有 RFCOMM 协议读取 OPPO Enco 系列耳机的状态（电量、降噪、佩戴、编码、双连），再包装成魅族耳机 SDK 的数据，让连接弹窗、设备列表、详情页和控制中心卡片按原生逻辑工作。模块不重绘界面，也不依赖 OPPO「欢律」。
+FlymeEars 是一个 LSPosed 模块：它在**自己的进程**里用耳机私有 RFCOMM 协议读取第三方耳机（当前 OPPO Enco 系列）的状态，再把这些状态投影成魅族耳机 SDK 的数据，让连接弹窗、设备列表、详情页和设备中心卡片按原生逻辑工作。模块不重绘界面，不改蓝牙栈，也不依赖 OPPO「欢律」。
 
 > **非官方项目**，与魅族、OPPO 无隶属关系。模块会注入 SystemUI 与魅族耳机 App，属于系统级改动，安装前请阅读[免责声明](#免责声明)。
 >
-> 当前版本 **1.0.0**（2026-10-31），仅 **OPPO Enco X2** 实机验证。验证环境：魅族 21 Pro（Flyme 12.6 / Android 16）+ OPPO Enco X2（固件 154.154.120）。
+> 当前版本 **2.0.0**（2026-12-29），仅 **OPPO Enco X2** 实机验证。验证环境：魅族 21 Pro（Flyme 12.6.0.0A / Android 16）+ 魅族耳机 App `100.12.23` + OPPO Enco X2。
 
 **适用**：已 root 并安装 LSPosed 的 Flyme 用户，使用 OPPO Enco 系列耳机。
 
 **不适用**：非 Flyme 系统、未 root，或想要通用蓝牙增强工具的用户。
-
-<p align="center">
-  <img src="assets/screenshot-popup.png" width="240" alt="原生连接弹窗">
-  <img src="assets/screenshot-list.png" width="240" alt="设备列表">
-  <img src="assets/screenshot-detail.png" width="240" alt="设备详情">
-</p>
 
 ## 目录
 
 - [功能](#功能)
 - [兼容性](#兼容性)
 - [能力与协议](#能力与协议)
+- [实验能力授权](#实验能力授权)
 - [安装](#安装)
 - [已知限制](#已知限制)
 - [常见问题](#常见问题)
 - [工作原理](#工作原理)
-- [构建](#构建)
+- [构建与测试](#构建与测试)
 - [致谢](#致谢)
 - [许可](#许可)
 - [免责声明](#免责声明)
@@ -43,32 +38,31 @@ FlymeEars 是一个 LSPosed 模块：它通过耳机私有 RFCOMM 协议读取 O
 
 ### 连接与展示
 
-- **连接弹窗**：耳机连上时拉起原生弹窗，显示名称、配图、左右耳与充电盒电量。
-- **设备列表**：第三方耳机出现在「我的设备」，行内显示连接状态、降噪模式与电量。
-- **设备详情**：原生页面展示电量（含充电状态）、降噪三态与四档、高级功能入口。
-- **设备中心**：控制中心耳机卡片显示图标、电量、降噪与连接状态。
-- **添加设备**：原生扫描页可发现耳机，点「连接」走原生配对流程。
+- **连接弹窗**：耳机连上时由 SystemUI 拉起原生弹窗，显示名称、配图、左右耳与充电盒电量；断开或 Broker 断连时自动关闭。
+- **设备列表**：第三方耳机出现在「我的设备」，行内显示连接状态与电量；车载等非耳机设备被过滤。
+- **设备详情**：原生页面展示电量（含充电状态）、降噪三态与四档、噪声方式、声效调节、高级功能入口；顶部产品图按适配器替换。
+- **设备中心**：向系统设备中心推送连接/模式回调；卡片名称、电量文字与大图由 SystemUI 侧 Hook 修正。
+- **添加设备**：原生扫描页可发现耳机，点「连接」走原生配对流程，图标按适配器替换。
 
 ### 控制
 
-- **降噪**：关闭 / 降噪 / 通透三态，智能 / 深度 / 均衡 / 轻度四档。
-- **设备双连**：原生「设备双连」页开关下发命令，页面列出耳机记录的两台设备，状态跟随耳机重启 / 回连保留。
-- **重命名**：详情页重命名，App 侧持久化。
-- **低延迟**：游戏模式开关；原生提示需要系统编码为 SBC。
+- **降噪**：关闭 / 降噪 / 通透三态，智能 / 深度 / 均衡 / 轻度四档；界面高亮只在耳机回读确认后变化。
+- **设备双连**：原生「设备双连」页开关下发命令，页面列出耳机记录的两台设备。
+- **重命名**：详情页重命名，模块侧按 MAC 持久化到 SQLite。
 - **佩戴 / 在盒检测**：状态驱动的提示与弹窗。
 
 ### 音频
 
-- **高品质音频**：AAC / LHDC / LDAC 三行，勾选态由耳机回读。
-- **Hi-Res**：LHDC 下的 Hi-Res 开关。
-- **预设 EQ**：声效调节里的原生预设。
-- **自定义 EQ**：10 段滑杆映射到耳机 6 段 × 双声道补偿曲线。
+- **高品质音频**：AAC / LHDC 行，勾选态由耳机回读；LDAC 仅在本机提供 LDAC 编码库时才显示。
+- **预设 EQ**：声效调节里的原生预设（默认 / 高音增强 / 均衡调音）。
+- **自定义 EQ（实验能力）**：宿主「自定义」项由模块门禁；授权后打开原生 10 段滑杆页，曲线折叠为耳机 6 段下发，**只有耳机回读确认才算成功**。
 
 ### 系统集成
 
-- **零重绘**：所有界面由魅族耳机 App 自己渲染，模块只提供数据。
+- **零重绘**：所有界面由魅族耳机 App / SystemUI 自己渲染，模块只提供数据。
 - **无厂商 App**：不依赖「欢律」，通过 RFCOMM 直连耳机。
 - **原生回调**：状态经魅族 SDK 的回调链回传，页面刷新、断开弹窗等行为与真机一致。
+- **失败放行**：宿主版本不匹配时不安装任何 Hook；命令没有回读证据时界面不承诺成功。
 
 ## 兼容性
 
@@ -76,22 +70,23 @@ FlymeEars 是一个 LSPosed 模块：它通过耳机私有 RFCOMM 协议读取 O
 
 | 项目 | 要求 / 已验证 |
 |---|---|
-| 系统 | Flyme；实机验证 Flyme 12.6 / Android 16（APK `minSdk 31`） |
+| 系统 | Flyme；实机验证 Flyme 12.6.0.0A / Android 16（APK `minSdk 31`） |
 | 机型 | 魅族 21 Pro；其他机型未验证 |
 | 框架 | LSPosed（libxposed API 102） |
-| 模块版本 | 1.0.0（`versionCode 10000`） |
+| 宿主 | 魅族耳机 App **必须精确为 `100.12.23`**；其他版本不安装 Hook（失败放行） |
+| 模块版本 | 2.0.0（`versionCode 20000`） |
 
 ### 耳机
 
 | 耳机 | 状态 | 说明 |
 |---|---|---|
-| OPPO Enco X2 | ✅ 实机验证 | 固件 154.154.120 |
+| OPPO Enco X2 | ✅ 实机验证 | 魅族 21 Pro + Flyme 12.6.0.0A |
 | 其他 OPPO Enco 型号 | 🧪 按型号映射 | 未逐一验证 |
-| 其他品牌 | ❌ 不支持 | 协议不同，模块按 OPPO / Enco 名称匹配 |
+| 其他品牌（通用适配器） | 🧪 仅代码与单测 | 只提供真实名称、连接状态与本地重命名；无第二台硬件实机验证 |
 
 ## 能力与协议
 
-以下能力以 OPPO Enco X2 为准；协议列为耳机侧 opcode，`0x84xx` 是 ACK，设置是否生效以回读为准。
+以下能力以 OPPO Enco X2 为准；协议列为耳机侧 opcode，`0x84xx` 是 ACK，**设置是否生效以回读为准**。
 
 | 能力 | 原生入口 | 协议 | 状态 |
 |---|---|---|---|
@@ -101,99 +96,115 @@ FlymeEars 是一个 LSPosed 模块：它通过耳机私有 RFCOMM 协议读取 O
 | 降噪三态（关闭 / 降噪 / 通透） | 详情页 → 噪声控制 | `0x0404` / `0x810C` | ✅ |
 | 降噪四档（智能 / 深度 / 均衡 / 轻度） | 详情页 → 降噪方式 | `0x0404`（档位） | ✅ |
 | 预设 EQ | 详情页 → 声效调节 | `0x0406` / `0x010F` | ✅ |
-| 自定义 EQ（10 段） | 声效调节 → 自定义 | `0x0411` + `0x040E` + `0x0116` / `0x0415` | 🧪 近似映射 |
-| 高品质音频（AAC / LHDC / LDAC，含 Hi-Res） | 详情页 → 高品质音频 | `0x041A` / `0x0114` | ✅ |
-| 低延迟（游戏模式） | 详情页 → 低延迟模式 | `0x0403`（`06`） | ✅ |
-| 设备双连 | 详情页 → 设备双连 | `0x0403`（`11`）+ `0x0112` | ✅ |
+| 自定义 EQ（10 段 → 6 段） | 声效调节 → 自定义 | `0x0411` + `0x040E` + `0x0116` | 🧪 下发成功，实机回读未确认（TIMEOUT） |
+| 高品质音频（AAC / LHDC，含 Hi-Res） | 详情页 → 高品质音频 | `0x041A` / `0x0114` | ✅ 页面与回读；LDAC 按本机能力门禁（本机无编码库故不提供）；Hi-Res 需授权，开启会触发一次重连 |
+| 设备双连 | 详情页 → 设备双连 | `0x0403`（`11`）+ `0x0112` | ✅ 页面与回读；开关切换未实机切换 |
 | 佩戴 / 在盒检测 | 状态驱动（提示 / 弹窗） | `0x0109` / `0x0204` | ✅ |
-| 重命名 | 详情页 → 重命名 | —（App 侧持久化） | ✅ |
-| 设备中心卡片 | 控制中心耳机卡片 | —（宿主 Binder 回调） | ✅ |
-| 查找耳机 | 暂无 UI 入口 | `0x0400` | ⬜ 协议已验证 |
+| 重命名 | 详情页 → 重命名 | —（模块侧持久化） | ✅ |
+| 设备中心推送 / 控件卡片 | 控制中心耳机卡片、设备控件 | —（宿主 Binder 回调 / ControlsProviderService） | ✅ 推送日志；控件卡片图标与全名已投影（未在真机面板目视确认） |
+| 低延迟 / 高分辨率 / 查找耳机 | 视宿主入口 | `0x0403` 等 | 🧪 实验能力，无可靠回读，不伪造确认 |
 
-> ✅ 实机验证　🧪 部分验证 / 近似　⬜ 未接 UI
+> ✅ 实机验证　🧪 部分验证 / 实验性　⬜ 未接 UI
+
+## 实验能力授权
+
+没有可靠回读证据的能力（自定义 EQ、低延迟、高分辨率、查找耳机）默认**不下发**。
+
+1. 启动设置页（模块**没有桌面图标**）：`adb shell am start -n io.github.cnnceart.flymeears/.setup.SetupActivity`。
+2. 页面会列出 Broker 识别到的第三方耳机与该设备的实验能力复选框。
+3. 勾选需要的能力；取消勾选即恢复默认。
+
+授权按设备 MAC 持久化在模块进程的 SQLite 中（`flymeears_broker.db`），模块进程重启后仍然生效；宿主进程通过 `BrokerProvider` 读取，约 1.5 秒内生效，无需重启魅族耳机 App。
 
 ## 安装
 
 ### 前置条件
 
 - 已 root（Magisk / KernelSU / APatch 等），安装并启用 LSPosed。
-- Flyme 系统（实机验证 Flyme 12.6 / Android 16），魅族耳机 App 已安装。
+- Flyme 系统（实机验证 Flyme 12.6.0.0A / Android 16），魅族耳机 App 版本为 `100.12.23`。
 - 耳机已在系统蓝牙里完成配对。
 
 ### 步骤
 
-1. 从 [Releases](https://github.com/cnnceart/FlymeEars/releases) 下载 `FlymeEars-1.0.0.apk` 并安装。
+1. 用 adb 安装（**必须带 `--force-queryable`**，否则魅族耳机 App 解析不到模块的 `BrokerProvider`）：
+
+   ```powershell
+   adb install -r -g --force-queryable FlymeEars-2.0.0.apk
+   ```
 2. 打开 LSPosed → 模块 → 启用 **FlymeEars**。
-3. 勾选作用域：`com.android.systemui`、`com.meizu.earphone`、`com.meizu.connectivitysettings`。
+3. 勾选作用域：`com.android.systemui`、`com.meizu.earphone`。
 4. 重启手机。
+5. 重启手机即可：开机广播会拉起模块进程并发布 `BrokerProvider`。若安装后不重启，用 `adb shell am start -n io.github.cnnceart.flymeears/.setup.SetupActivity` 启动一次，否则宿主会报 `Unknown authority io.github.cnnceart.flymeears.broker`。
 
 ### 验证是否生效
 
-- 打开魅族耳机 App，设备列表出现耳机，行内带电量与降噪状态。
+- 打开魅族耳机 App，设备列表出现耳机并显示「已连接」。
 - 连接耳机，系统弹出原生连接弹窗。
-- 进入详情页，电量、噪声控制、声效调节可用。
+- 进入详情页，电量、噪声控制、声效调节可用；日志（tag `FlymeEars`）出现 `host hooks: 安装完成` 与 `eq hooks: 安装完成`。
 
 ### 升级与卸载
 
-- **升级**：覆盖安装新版本 APK，然后重启手机。
+- **升级**：同样用 `adb install -r -g --force-queryable` 覆盖安装 → 重启手机。
 - **卸载**：在 LSPosed 中停用模块 → 卸载 APK → 重启手机。
 
 ## 已知限制
 
 - 仅 Enco X2 实机验证；其他 OPPO Enco 型号按型号映射处理，未逐一验证。
-- 自定义 EQ 走耳机的 6 段听力补偿曲线，10 段滑杆按频段折叠，属近似映射。
-- 充电状态：耳机在盒内不置 bit7，模块按「在盒 = 充电」推断；进盒瞬间可能有 2–3 秒延迟（RFCOMM 重连）。
+- 自定义 EQ 在当前固件上**回读未确认**：命令会下发，但耳机没有返回可匹配的 `0x0116` 滤波系数，模块按 TIMEOUT 处理并把滑杆恢复为回读值，不会伪造成功提示。
+- **Hi-Res 需要重连**：开启 Hi-Res 会重新协商编码，A2DP 会断开并自动重连（不是重启耳机）；未在 FlymeEars 设置里授权 HIGH_RESOLUTION 时该开关不会下发、也不会引发重连。
+- 设备中心卡片：推送链路已验证；控件卡片的图标与全名投影已实现，但未在真机面板上目视确认。
+- 设备双连开关切换会重启耳机，未在本次验收中实机切换。
+- **断开/连接**：详情页与设备中心卡片的「断开连接」由 SystemUI 侧真正断开 A2DP/HEADSET/LE_AUDIO，只有音频事实变化后界面才显示已断开；失败会提示「未生效，请在系统蓝牙设置中…」。「重新连接」（列表按钮与设备中心卡片）走同一通道，已真机验证；连接进行中会忽略「仍未连上」的中间事实刷新，不会误报失败。
+- 通用适配器与多设备隔离只有单测，没有第二台第三方耳机实机。
+- 充电状态：耳机在盒内不置 bit7，模块按「在盒 = 充电」推断；进盒瞬间可能有 2–3 秒延迟。
 - 降噪切换需要佩戴耳机；未佩戴时原生页面会提示并回滚。
-- 切换编码、开启设备双连会触发耳机重启或蓝牙重连，页面短暂不可用属正常现象。
-- 宿主 App 或系统更新可能改变内部方法签名，导致 hook 失效，需要等待模块适配。
+- 宿主 App 或系统更新可能改变内部方法签名；非 `100.12.23` 版本直接不安装 Hook。
 
 ## 常见问题
 
 **装完没有效果？**
-检查 LSPosed 中模块是否启用、三个作用域是否全部勾选、安装后是否重启；再看 LSPosed 日志里有没有 `FlymeEars` 的输出。
+检查 LSPosed 中模块是否启用、两个作用域是否勾选、安装后是否重启；再看日志里有没有 `FlymeEars` 的输出。
+
+**宿主报 `Unknown authority …broker` 或 `Failed to find provider info …`？**
+两种原因：① 模块 App 处于 stopped 状态（刚安装或被 force-stop），重启手机或用 adb 启动一次设置页即可；② **包可见性**：Android 12+ 只允许调用方解析它「看得见」的包提供的 Provider，普通安装方式下魅族耳机 App 看不到本模块（清单里的 `android:forceQueryable` 对用户应用不生效）。用 `adb install -r -g --force-queryable <apk>` 重装即可根治。
 
 **耳机连上了但没有弹窗？**
-模块按名称匹配 OPPO / Enco 设备，确认耳机名称没有被改掉；首次连接后稍等几秒。
-
-**重启手机后失效？**
-确认 LSPosed 能开机自启；部分系统优化会阻止模块加载。重新勾选作用域并重启。
+确认耳机名称没有被改成非 OPPO / Enco；首次连接后稍等几秒。
 
 **系统或耳机 App 更新后失效？**
-hook 依赖宿主内部实现，更新可能改变方法签名。请附上版本号提 issue。
+模块只支持 `100.12.23`，其他版本会失败放行。请附上版本号提 issue。
 
-**会不会影响其他蓝牙设备？**
-不会。模块只处理名称匹配 OPPO / Enco 的设备，不修改蓝牙栈。
-
-**低延迟开关是灰的？**
-原生页面要求系统编码为 SBC；先在蓝牙设置里切换编码。
+**调试时 `uiautomator dump` 报 `already registered` 或进程被 `Killed`？**
+手机上启用了 GKD 的 root 特权服务（`pk-…-li.songe.gkd:priv-server`）占用 UiAutomation。临时 `pm disable-user --user 0 li.songe.gkd` 后再抓，用完 `pm enable li.songe.gkd` 还原。这只影响调试手段，不影响模块功能。
 
 **怎么反馈问题？**
-附机型、Flyme 版本、耳机型号与固件、模块版本，以及 LSPosed 日志；不要贴隐私数据。
+附机型、Flyme 版本、耳机型号与固件、模块版本，以及 `FlymeEars` 日志；不要贴隐私数据。
 
 ## 工作原理
 
-模块注入三个进程：SystemUI 持有 RFCOMM 链路，负责连接信号、状态广播与原生弹窗；魅族耳机 App 接收状态，并通过魅族 SDK 的回调刷新页面；`connectivitysettings`（可选）用于系统设置里的设备卡片。蓝牙栈本身不改。
-
-状态回传走魅族 SDK 自己的回调链，而不是去调用页面方法：
+模块分五层，宿主只做「规范能力 ∩ 宿主可表达能力」的版本化投影：
 
 ```text
-耳机帧 -> EncoLink 解析 -> EncoSession 广播 -> ModuleState
-        -> MzBluetoothWrapper 的 SDK 回调对象（写状态模型 + 通知 LiveData）
-        -> BluetoothConnectionCallbackHandler（连接 / 降噪 / 佩戴事件）
-        -> 原生页面按自己的逻辑刷新
+耳机帧 → :protocol-oppo（OPPO 协议 / OppoEncoAdapter）
+        → :runtime（每设备唯一 Broker / DeviceRuntime，命令回读确认，按 MAC 持久化）
+        → :ipc（ContentProvider Parcelable IPC，调用方 UID 白名单）
+        → :host-meizu（版本符号表 + 能力投影 + 宿主 Hook）
+        → 魅族耳机 App / SystemUI 原生界面
 ```
 
-所以页面刷新、断开弹窗、高品质页勾选等行为都与真机一致；模块不重绘任何原生界面。
+- `:core` 是不依赖 Android / LSPosed / 品牌的规范模型（设备身份、能力、观察值、命令、归并器、适配器 SPI）。
+- 命令只有在与回读匹配时才标记 CONFIRMED；ACK 不等于成功，超时恢复最后一次确认状态。
+- 跨进程控制不用 `bindService`（Flyme 包可见性会 not found），而是导出的 `BrokerProvider` + `ContentObserver`。
 
-## 构建
+## 构建与测试
 
 需要 JDK 17、Android SDK 37（`platforms;android-37.0`）；Gradle 9.6.0 由 wrapper 提供。先在 `local.properties` 里配置 `sdk.dir`。
 
 ```powershell
-.\gradlew.bat testDebugUnitTest assembleDebug
+.\gradlew.bat :core:test :protocol-oppo:test :runtime:test :host-meizu:test :app:testDebugUnitTest :app:assembleDebug
 ```
 
-产物位于 `app/build/outputs/apk/debug/app-debug.apk`。
+当前全量单测 **74 项，0 失败**。产物位于 `app/build/outputs/apk/debug/app-debug.apk`。
 
 release 构建（`assembleRelease`）沿用 debug 签名，便于直接覆盖安装；版本号在 `app/build.gradle.kts` 的 `versionCode` / `versionName`。
 

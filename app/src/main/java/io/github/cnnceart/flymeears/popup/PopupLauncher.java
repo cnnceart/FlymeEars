@@ -1,6 +1,5 @@
 package io.github.cnnceart.flymeears.popup;
 
-import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.content.Context;
 import android.content.Intent;
@@ -36,36 +35,33 @@ public final class PopupLauncher {
     private PopupLauncher() {
     }
 
-    /** 找到已配对的 OPPO / Enco 耳机。 */
-    public static BluetoothDevice findEncoDevice() {
-        try {
-            BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
-            if (adapter == null) {
-                return null;
-            }
-            for (BluetoothDevice device : adapter.getBondedDevices()) {
-                String name = device.getName();
-                if (name == null) {
-                    continue;
-                }
-                String normalized = name.toLowerCase(java.util.Locale.ROOT).replace(" ", "");
-                if (normalized.contains("oppo") || normalized.contains("enco")) {
-                    return device;
-                }
-            }
-        } catch (SecurityException error) {
-            Log.w(TAG, "popup: 缺少蓝牙权限");
-        }
-        return null;
-    }
+    public enum Appearance { OPPO_ENCO, GENERIC }
 
     public static boolean show(Context context, BluetoothDevice device, int left, int right, int box,
                                boolean leftCharging, boolean rightCharging, boolean boxCharging) {
+        return show(context, device, left, right, box, leftCharging, rightCharging, boxCharging,
+                Appearance.OPPO_ENCO);
+    }
+
+    public static boolean show(Context context, BluetoothDevice device, int left, int right, int box,
+                               boolean leftCharging, boolean rightCharging, boolean boxCharging,
+                               Appearance appearance) {
+        return show(context, device, left, right, box, leftCharging, rightCharging, boxCharging,
+                appearance, null);
+    }
+
+    public static boolean show(Context context, BluetoothDevice device, int left, int right, int box,
+                               boolean leftCharging, boolean rightCharging, boolean boxCharging,
+                               Appearance appearance, String displayNameOverride) {
         if (device == null) {
-            Log.w(TAG, "popup: 没有可用的 OPPO/Enco 设备");
+            Log.w(TAG, "popup: 没有可用设备");
             return false;
         }
-        String name = displayName(device);
+        Appearance visual = appearance == null ? Appearance.GENERIC : appearance;
+        String name = displayNameOverride != null && !displayNameOverride.isEmpty()
+                ? displayNameOverride : displayName(device, visual);
+        String caseArt = visual == Appearance.OPPO_ENCO
+                ? ArtProvider.CASE : ArtProvider.GENERIC_CASE;
         try {
             Context earphone = context.createPackageContext(PACKAGE,
                     Context.CONTEXT_INCLUDE_CODE | Context.CONTEXT_IGNORE_SECURITY);
@@ -78,9 +74,11 @@ public final class PopupLauncher {
             Intent intent = baseIntent(loader, mzfpDevice);
 
             try {
-                Object modelInfo = buildModelInfo(loader, name);
+                Object modelInfo = buildModelInfo(loader, name,
+                        ArtProvider.uri(caseArt).toString(),
+                        visual == Appearance.OPPO_ENCO ? "enco-x2" : "third-party-generic");
                 try {
-                    Uri art = ArtProvider.uri(ArtProvider.CASE);
+                    Uri art = ArtProvider.uri(caseArt);
                     context.grantUriPermission(PACKAGE, art, Intent.FLAG_GRANT_READ_URI_PERMISSION);
                 } catch (Throwable ignored) {
                     // Provider 已导出，授权失败不影响读取。
@@ -110,9 +108,10 @@ public final class PopupLauncher {
         return charging ? (percent | 0x80) : percent;
     }
 
-    private static String displayName(BluetoothDevice device) {
+    private static String displayName(BluetoothDevice device, Appearance appearance) {
         String name = device.getName();
-        return name == null || name.isEmpty() ? "OPPO Enco X2" : name;
+        if (name != null && !name.isEmpty()) return name;
+        return appearance == Appearance.OPPO_ENCO ? "OPPO Enco X2" : "蓝牙耳机";
     }
 
     private static Intent baseIntent(ClassLoader loader, Object mzfpDevice) {
@@ -143,13 +142,14 @@ public final class PopupLauncher {
      * 用 Parcel 往返构造 {@code MzfpModelInfoBean}：该类的构造器只有 {@code (Parcel)}，
      * 但 {@code CREATOR} 与 {@code writeToParcel} 的字段顺序是稳定的，按序写入再读回即可。
      */
-    private static Object buildModelInfo(ClassLoader loader, String modelName) throws Exception {
+    private static Object buildModelInfo(ClassLoader loader, String modelName,
+                                         String caseUri, String modelId) throws Exception {
         Class<?> beanType = Class.forName("com.meizu.bluetooth.sdk.MzfpModelInfoBean", true, loader);
         Class<?> dataType = Class.forName("com.meizu.bluetooth.sdk.MzfpModelInfoBean$ModelData", true, loader);
         Class<?> itemType = Class.forName("com.meizu.bluetooth.sdk.MzfpModelInfoBean$ResourceItem", true, loader);
 
         Object item = readFromParcel(itemType, parcel -> {
-            parcel.writeString(ArtProvider.uri(ArtProvider.CASE).toString());
+            parcel.writeString(caseUri);
             parcel.writeString(null);
             parcel.writeString(null);
             parcel.writeStringList(null);
@@ -162,7 +162,7 @@ public final class PopupLauncher {
             parcel.writeString(null);
             parcel.writeInt(0);
             parcel.writeParcelable(null, 0);
-            parcel.writeString("enco-x2");
+            parcel.writeString(modelId);
             parcel.writeString(modelName);
             parcel.writeString(null);
             parcel.writeInt(0);

@@ -18,3 +18,8 @@ dependencyResolutionManagement {
 
 rootProject.name = "FlymeEars"
 include(":app")
+include(":core")
+include(":protocol-oppo")
+include(":runtime")
+include(":ipc")
+include(":host-meizu")

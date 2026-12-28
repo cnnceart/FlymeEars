@@ -3,17 +3,43 @@
 
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <queries>
+        <package android:name="com.android.systemui" />
+        <package android:name="com.meizu.earphone" />
+        <package android:name="com.meizu.connectivitysettings" />
+    </queries>
+
+    <!-- 宿主必须能解析本模块的 Provider：Android 12+ 的包可见性会挡住普通安装，
+         安装或覆盖安装时请带上 force-queryable 参数（adb install -r -g 加该参数）。
+         清单里的 forceQueryable 属性对用户应用不生效。 -->
     <application
         android:label="FlymeEars"
         android:icon="@android:drawable/ic_menu_compass"
         android:allowBackup="false"
         android:theme="@android:style/Theme.DeviceDefault.DayNight">
 
-        <!--
-          本模块没有用户界面：不注册 Activity / 桌面图标 / 快捷磁贴。
-          全部交互都寄生在魅族耳机 App 的原生页面与设备中心里。
-        -->
+
+        <!-- 无桌面图标：设置页用 adb 启动（am start -n io.github.cnnceart.flymeears/.setup.SetupActivity），
+             开机由 BootReceiver 拉起模块进程。 -->
+        <activity
+            android:name=".setup.SetupActivity"
+            android:label="FlymeEars 设置"
+            android:exported="true" />
+
+        <receiver
+            android:name=".broker.BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
+        <provider
+            android:name=".broker.BrokerProvider"
+            android:authorities="${applicationId}.broker"
+            android:exported="true" />
 
         <provider
             android:name="io.github.cnnceart.flymeears.popup.ArtProvider"

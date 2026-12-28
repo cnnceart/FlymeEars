@@ -16,7 +16,7 @@ import java.io.InputStream;
  *
  * <p>弹窗在 {@code NETWORK_ENABLE=true} 时会用 Glide 加载
  * {@code ResourceItem.discoveryResource}。这里把它指向本 Provider 的 {@code content://}，
- * 于是不联网也能显示真实产品图；左右单耳由 {@code EarphonePopupHooks} 直接替换。
+ * 于是不联网也能显示真实产品图；左右单耳由宿主内的 MeizuVisualHooks 通过本 Provider 解码替换。
  */
 public final class ArtProvider extends ContentProvider {
 
@@ -26,9 +26,13 @@ public final class ArtProvider extends ContentProvider {
     public static final String BUD_LEFT = "enco_bud_left.png";
     public static final String BUD_RIGHT = "enco_bud_right.png";
     public static final String PAIR = "enco_art.png";
+    public static final String GENERIC_CASE = "generic_case.png";
+    public static final String GENERIC_BUD_LEFT = "generic_bud_left.png";
+    public static final String GENERIC_BUD_RIGHT = "generic_bud_right.png";
+    public static final String GENERIC_PAIR = "generic_art.png";
 
     /** 换图时递增，让宿主按新的 content URI 重新解码，绕过位图缓存。 */
-    private static final int ART_VERSION = 2;
+    private static final int ART_VERSION = 3;
 
     public static Uri uri(String name) {
         return Uri.parse("content://" + AUTHORITY + "/" + name + "?v=" + ART_VERSION);
@@ -51,6 +55,10 @@ public final class ArtProvider extends ContentProvider {
             case CASE -> io.github.cnnceart.flymeears.R.raw.enco_case;
             case BUD_LEFT -> io.github.cnnceart.flymeears.R.raw.enco_bud_left;
             case BUD_RIGHT -> io.github.cnnceart.flymeears.R.raw.enco_bud_right;
+            case GENERIC_CASE -> io.github.cnnceart.flymeears.R.raw.generic_case;
+            case GENERIC_BUD_LEFT -> io.github.cnnceart.flymeears.R.raw.generic_bud_left;
+            case GENERIC_BUD_RIGHT -> io.github.cnnceart.flymeears.R.raw.generic_bud_right;
+            case GENERIC_PAIR -> io.github.cnnceart.flymeears.R.raw.generic_art;
             default -> io.github.cnnceart.flymeears.R.raw.enco_art;
         };
         try {

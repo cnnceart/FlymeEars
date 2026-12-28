@@ -28,6 +28,8 @@ public final class Artwork {
     /** 设备中心卡片用：黑色开盖盒 + 耳机，和白色魅族盒区别明显。 */
     public static final String CARD = "enco_card.png";
     public static final String PAIR = "enco_art.png";
+    public static final String GENERIC_CASE = "generic_case.png";
+    public static final String GENERIC_PAIR = "generic_art.png";
 
     private Artwork() {
     }

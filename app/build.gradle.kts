@@ -11,8 +11,8 @@ android {
         applicationId = (project.findProperty("appId") as String?) ?: "io.github.cnnceart.flymeears"
         minSdk = 31
         targetSdk = 36
-        versionCode = 10000
-        versionName = "1.0.0"
+        versionCode = 20000
+        versionName = "2.0.0"
     }
 
     compileOptions {
@@ -49,5 +49,9 @@ dependencies {
     compileOnly("io.github.libxposed:api:102.0.0")
     implementation("io.github.libxposed:service:102.0.0")
     compileOnly("androidx.annotation:annotation:1.9.1")
+    implementation(project(":protocol-oppo"))
+    implementation(project(":runtime"))
+    implementation(project(":ipc"))
+    implementation(project(":host-meizu"))
     testImplementation("junit:junit:4.13.2")
 }
