@@ -90,7 +90,6 @@ public final class MeizuDeviceCenterHooks {
         step("remote-pref-service", () -> installServiceHook(module, loader, profile));
         step("remote-pref-register-callback",
                 () -> installRegisterCallbackHook(module, loader, profile));
-        step("control-card", () -> installControlCard(module, loader, session));
         Log.i(TAG, "device center: 安装完成");
     }
 
@@ -158,125 +157,7 @@ public final class MeizuDeviceCenterHooks {
         });
     }
 
-    // ------------------------------------------------------------------ controls card
 
-    private static final String CONTROL_SERVICE_CLASS =
-            "com.meizu.earphone.biz.devicecontrol.TWSControlService";
-    private static final String CONTROL_MODEL_CLASS = "k5.d";
-
-    /**
-     * The device-controls card is built by TWSControlService.b(k5.d, boolean). For managed
-     * devices the returned Control is rebuilt with the module artwork and the full display name;
-     * every other property is copied from the host's own control.
-     */
-    private static void installControlCard(XposedModule module, ClassLoader loader,
-                                           MeizuHostSession session) throws Exception {
-        Class<?> service = Class.forName(CONTROL_SERVICE_CLASS, false, loader);
-        Class<?> modelClass = Class.forName(CONTROL_MODEL_CLASS, false, loader);
-        Method build = null;
-        for (Method candidate : service.getDeclaredMethods()) {
-            if (!"b".equals(candidate.getName())) continue;
-            Class<?>[] params = candidate.getParameterTypes();
-            if (params.length == 2 && params[0] == modelClass && params[1] == boolean.class) {
-                candidate.setAccessible(true);
-                build = candidate;
-                break;
-            }
-        }
-        if (build == null) {
-            Log.w(TAG, "card: 未找到 TWSControlService.b(k5.d, boolean)，跳过控件卡片投影");
-            return;
-        }
-        module.hook(build).intercept(chain -> {
-            Object result = chain.proceed();
-            try {
-                Object model = chain.getArg(0);
-                Object self = chain.getThisObject();
-                String deviceId = model == null ? null
-                        : (String) HostReflect.readOptional(model, "a");
-                if (deviceId == null || !session.isManaged(deviceId)) return result;
-                android.content.Context context = self instanceof android.app.Service
-                        ? ((android.app.Service) self).getApplicationContext() : null;
-                if (context == null) return result;
-                MeizuProjection projection = session.projection(deviceId);
-                String fullName = projection == null ? null : projection.name();
-                DeviceSnapshot snapshot = session.snapshot(deviceId);
-                boolean oppo = snapshot != null
-                        && "oppo-enco".equals(snapshot.identity().adapterId());
-                android.graphics.Bitmap art = HostArt.load(context,
-                        oppo ? "enco_case.png" : "generic_case.png");
-                Object rebuilt = rebuildControl(result, fullName, art);
-                if (rebuilt != result) {
-                    Log.i(TAG, "card: 已重建设备中心控件 device=" + deviceId + " name=" + fullName);
-                }
-                return rebuilt;
-            } catch (Throwable error) {
-                Log.w(TAG, "card: 重建控件失败", error);
-                return result;
-            }
-        });
-    }
-
-    private static Object rebuildControl(Object original, String fullName,
-                                         android.graphics.Bitmap art) {
-        if (original == null) return null;
-        try {
-            Class<?> controlClass = Class.forName("android.service.controls.Control");
-            if (!controlClass.isInstance(original)) return original;
-            String controlId = (String) controlClass.getMethod("getControlId").invoke(original);
-            Object appIntent = null;
-            try {
-                appIntent = controlClass.getMethod("getAppIntent").invoke(original);
-            } catch (Throwable ignored) { }
-            if (!(appIntent instanceof android.app.PendingIntent)) return original;
-            Object template = controlClass.getMethod("getControlTemplate").invoke(original);
-            CharSequence title = (CharSequence) controlClass.getMethod("getTitle").invoke(original);
-            CharSequence subtitle = (CharSequence) controlClass.getMethod("getSubtitle").invoke(original);
-            int deviceType = (Integer) controlClass.getMethod("getDeviceType").invoke(original);
-            int status = (Integer) controlClass.getMethod("getStatus").invoke(original);
-            CharSequence statusText = (CharSequence) controlClass.getMethod("getStatusText").invoke(original);
-
-            Object builder;
-            if (template != null) {
-                Class<?> stateful = Class.forName("android.service.controls.Control$StatefulBuilder");
-                builder = stateful.getConstructor(String.class, android.app.PendingIntent.class)
-                        .newInstance(controlId, appIntent);
-                Class<?> templateClass = Class.forName(
-                        "android.service.controls.templates.ControlTemplate");
-                stateful.getMethod("setControlTemplate", templateClass).invoke(builder, template);
-            } else {
-                Class<?> stateless = Class.forName("android.service.controls.Control$StatelessBuilder");
-                builder = stateless.getConstructor(String.class, android.app.PendingIntent.class)
-                        .newInstance(controlId, appIntent);
-            }
-            setIfPresent(builder, "setTitle", new Class<?>[]{CharSequence.class},
-                    fullName != null && !fullName.isEmpty() ? fullName : title);
-            if (subtitle != null) {
-                setIfPresent(builder, "setSubtitle", new Class<?>[]{CharSequence.class}, subtitle);
-            }
-            if (art != null) {
-                Object icon = android.graphics.drawable.Icon.createWithBitmap(art);
-                setIfPresent(builder, "setIcon",
-                        new Class<?>[]{Class.forName("android.graphics.drawable.Icon")}, icon);
-            }
-            setIfPresent(builder, "setDeviceType", new Class<?>[]{int.class}, deviceType);
-            setIfPresent(builder, "setStatus", new Class<?>[]{int.class}, status);
-            if (statusText != null) {
-                setIfPresent(builder, "setStatusText", new Class<?>[]{CharSequence.class}, statusText);
-            }
-            return builder.getClass().getMethod("build").invoke(builder);
-        } catch (Throwable error) {
-            Log.w(TAG, "card: Control 重建异常", error);
-            return original;
-        }
-    }
-
-    private static void setIfPresent(Object builder, String name, Class<?>[] types, Object value) {
-        try {
-            Method method = builder.getClass().getMethod(name, types);
-            method.invoke(builder, value);
-        } catch (Throwable ignored) { }
-    }
     private static void installRegisterCallbackHook(XposedModule module, ClassLoader loader,
                                                      MeizuHostProfile profile) throws Exception {
         Class<?> implClass = Class.forName(

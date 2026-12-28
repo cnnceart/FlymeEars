@@ -79,4 +79,4 @@
 - **可见性自检**：宿主 8 秒内连不上 Broker 时打印明确日志并在耳机 App 弹提示（引导用 `--force-queryable` 重装），不再静默失败。
 - **编码能力诚实化**：`PlatformCodecs` 探测本机是否存在 LDAC 编码库；缺失时不再注入 LDAC 行，`setHighQualityMode` 也拒绝下发 LDAC（本机实测无 `libldac*.so`，此前注入的 LDAC 行属伪造能力）。
 - **Hi-Res 门禁与语义**：`setLhdcEnable` / `setLhdcAudioMode(17|18)` 在未授权 HIGH_RESOLUTION 时不下发、不重连、返回失败；真机确认开启 Hi-Res 会触发一次 A2DP 重连（编码重协商），不是重启耳机。
-- **设备中心控件卡片**：`TWSControlService.b(k5.d, boolean)` 的返回值对受管设备重建为模块素材图标 + 全名（其余属性沿用宿主控件）；钩子已挂载，尚未在真机面板上目视确认。
+- **设备中心控件卡片**：保持宿主原生外观（用户要求保留原小耳机图标），模块不替换图标与标题；卡片上的断开/连接仍走统一的真实 profile 通道。
