@@ -34,7 +34,7 @@ import io.github.cnnceart.flymeears.ipc.BrokerClient;
  */
 public final class SetupActivity extends Activity {
     private static final String[] PERMISSIONS = {
-            Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN};
+            Manifest.permission.BLUETOOTH_CONNECT};
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
@@ -58,6 +58,7 @@ public final class SetupActivity extends Activity {
         status = text("", 15);
         status.setPadding(0, dp(12), 0, dp(12));
         root.addView(status);
+        root.addView(text("首次使用步骤：\n1. 在本页授予「附近设备」权限\n2. 在 LSPosed 中启用 FlymeEars，并勾选 SystemUI 与魅族耳机\n3. 重启手机", 14));
 
         Button grant = button("授予附近设备权限");
         grant.setOnClickListener(v -> requestPermissions(PERMISSIONS, 1));
@@ -73,7 +74,7 @@ public final class SetupActivity extends Activity {
         root.addView(text("仅勾选的能力才会对第三方耳机下发；命令仍须耳机回读确认后界面才更新。", 13));
 
         Button refresh = button("刷新设备与授权状态");
-        refresh.setOnClickListener(v -> refreshDevices());
+        refresh.setOnClickListener(v -> refreshBrokerAndDevices());
         root.addView(refresh);
 
         deviceContainer = new LinearLayout(this);
@@ -93,14 +94,13 @@ public final class SetupActivity extends Activity {
 
         refreshStatus();
         if (!granted()) requestPermissions(PERMISSIONS, 1);
-        refreshDevices();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
         refreshStatus();
-        refreshDevices();
+        refreshBrokerAndDevices();
     }
 
     @Override
@@ -114,6 +114,7 @@ public final class SetupActivity extends Activity {
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(requestCode, permissions, results);
         refreshStatus();
+        refreshBrokerAndDevices();
     }
 
     private boolean granted() {
@@ -125,13 +126,15 @@ public final class SetupActivity extends Activity {
 
     private void refreshStatus() {
         status.setText(granted()
-                ? "蓝牙权限已授予。第三方耳机接入由模块进程 Broker 统一管理；支持宿主版本 "
+                ? "附近设备权限已授予。第三方耳机接入由模块进程 Broker 统一管理；支持宿主版本 "
                         + "100.12.23 的魅族耳机 App 与系统弹窗会自动投影。"
                 : "需要「附近设备」权限，模块才能建立私有控制通道。未授权时不会显示虚假设备状态。");
     }
 
-    private void refreshDevices() {
+    /** Explicit refresh after launch/permission grant; read-only listSnapshots stays pure. */
+    private void refreshBrokerAndDevices() {
         worker.execute(() -> {
+            brokerClient.refreshFacts();
             final List<DeviceSnapshot> snapshots = brokerClient.listSnapshots();
             main.post(() -> renderDevices(snapshots));
         });

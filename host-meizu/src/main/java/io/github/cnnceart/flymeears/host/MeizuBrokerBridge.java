@@ -6,6 +6,7 @@ import io.github.cnnceart.flymeears.core.Command;
 import io.github.cnnceart.flymeears.core.CommandResult;
 import io.github.cnnceart.flymeears.core.DeviceId;
 import io.github.cnnceart.flymeears.core.DeviceSnapshot;
+import io.github.cnnceart.flymeears.ipc.BrokerContract;
 import io.github.cnnceart.flymeears.ipc.BrokerClient;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -18,7 +19,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 /** Host-side client cache. It never owns a transport or a protocol session. */
 public final class MeizuBrokerBridge implements BrokerClient.EventListener {
     public static final String MODULE_PACKAGE = "io.github.cnnceart.flymeears";
-    public static final String BROKER_AUTHORITY_SUFFIX = ".broker";
+    public static final String BROKER_AUTHORITY_SUFFIX = BrokerContract.AUTHORITY_SUFFIX;
     public static final long DEFAULT_TTL_MILLIS = 15 * 60_000L;
 
     public interface Listener {

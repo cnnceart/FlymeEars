@@ -2,7 +2,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
-    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <queries>
@@ -11,9 +10,8 @@
         <package android:name="com.meizu.connectivitysettings" />
     </queries>
 
-    <!-- 宿主必须能解析本模块的 Provider：Android 12+ 的包可见性会挡住普通安装，
-         安装或覆盖安装时请带上 force-queryable 参数（adb install -r -g 加该参数）。
-         清单里的 forceQueryable 属性对用户应用不生效。 -->
+    <!-- 首次打开设置页会授予宿主 BrokerProvider 的 URI 读取权限；Android 的自动可见性
+         规则因此允许宿主访问 Provider，普通安装不再需要 force-queryable 参数。 -->
     <application
         android:label="FlymeEars"
         android:icon="@android:drawable/ic_menu_compass"
@@ -21,12 +19,22 @@
         android:theme="@android:style/Theme.DeviceDefault.DayNight">
 
 
-        <!-- 无桌面图标：设置页用 adb 启动（am start -n io.github.cnnceart.flymeears/.setup.SetupActivity），
-             开机由 BootReceiver 拉起模块进程。 -->
+        <!-- 首次安装后从 LSPosed 管理器（或系统“打开”）进入设置页，授予附近设备权限并清除
+             stopped 状态；不注册 LAUNCHER，桌面不显示独立图标。设置页也不进入最近任务。 -->
         <activity
             android:name=".setup.SetupActivity"
-            android:label="FlymeEars 设置"
-            android:exported="true" />
+            android:label="FlymeEars"
+            android:excludeFromRecents="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.INFO" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="de.robv.android.xposed.category.MODULE_SETTINGS" />
+            </intent-filter>
+        </activity>
 
         <receiver
             android:name=".broker.BootReceiver"
@@ -39,6 +47,7 @@
         <provider
             android:name=".broker.BrokerProvider"
             android:authorities="${applicationId}.broker"
+            android:grantUriPermissions="true"
             android:exported="true" />
 
         <provider

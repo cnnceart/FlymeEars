@@ -93,9 +93,9 @@ public final class MeizuHostEntry {
         new Handler(Looper.getMainLooper()).postDelayed(() -> {
             try {
                 if (session.connected()) return;
-                Log.e(TAG, "host: 无法连接模块 Broker，请用 adb install -r -g --force-queryable 重装 FlymeEars");
+                Log.e(TAG, "host: 无法连接模块 Broker，请打开 FlymeEars 授予附近设备权限，并在 LSPosed 启用后重启手机");
                 android.widget.Toast.makeText(context,
-                        "FlymeEars 未正确安装，请用 adb install -r -g --force-queryable 重装",
+                        "请打开 FlymeEars 授予附近设备权限，并在 LSPosed 启用后重启手机",
                         android.widget.Toast.LENGTH_LONG).show();
             } catch (Throwable ignored) { }
         }, 8_000L);

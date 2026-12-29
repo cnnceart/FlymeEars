@@ -57,7 +57,7 @@ public final class BrokerSystemUiSession implements MeizuBrokerBridge.Listener {
             try {
                 BrokerSystemUiSession current = instance;
                 if (current == null || current.bridge.isConnected()) return;
-                Log.e(TAG, "popup-v2: 无法连接模块 Broker，请用 adb install -r -g --force-queryable 重装");
+                Log.e(TAG, "popup-v2: 无法连接模块 Broker，请打开 FlymeEars 授予附近设备权限并在 LSPosed 启用后重启");
             } catch (Throwable ignored) { }
         }, 8_000L);
     }
