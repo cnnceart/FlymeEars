@@ -21,7 +21,7 @@
 - `:core`：模型、能力、观察值、状态归并器、命令协调器、适配器 SPI、`EqCurveMapper`（10 段 ↔ 6 段，整数 dB）。
 - `:protocol-oppo`：OPPO 协议与 `OppoEncoAdapter` / `OppoEncoSession`；无可靠回读的 Hi-Res、查找耳机、自定义 EQ、低延迟标为 EXPERIMENTAL。
 - `:runtime`：每设备 `DeviceRuntime` 与 `Broker`、命令回读确认、按 MAC 的 SQLite 设置存储（本地别名 + 实验授权）、Android RFCOMM 传输、系统音频事实源（过滤车载/音箱）、`GenericAudioAdapter`。
-- `:ipc`：导出 `BrokerProvider`（authority `${applicationId}.broker`）+ Parcelable 快照/命令/结果 + `ContentObserver` 拉取；调用方 UID 白名单仅允许本进程、`com.android.systemui`、`com.meizu.earphone`、`com.meizu.connectivitysettings`。
+- `:ipc`：导出 `BrokerProvider`（authority `${applicationId}.broker`）+ Parcelable 快照/命令/结果 + `ContentObserver` 拉取；调用方 UID 白名单仅允许本进程、`com.android.systemui`、`com.meizu.earphone`、`com.meizu.connectivitysettings`。模块启动时向这些宿主包授予根 URI、`/events`、`/audio-actions` 的只读 URI 权限，使宿主获得 Provider 可见性，普通安装无需 `force-queryable`。
 - `:host-meizu`：版本化符号表（仅精确支持 `100.12.23`，未知版本空配置并失败放行）、宿主会话/缓存桥、命令映射、`EqCurveProjection`、`CardNameRewriter`，以及 `host/hooks` 下的 SDK / 页面 / 设备中心 / 视觉 / EQ 五组 Hook。
 - `:app`：纯 v2 单路径 `XposedInit`（SystemUI 主进程启动 `BrokerSystemUiSession` + `SystemUiCardHooks`；耳机 App 启动 `MeizuHostEntry`）、`SetupActivity`（权限 + 设备列表 + 实验能力授权）、`ArtProvider`。
 - 旧实现（`EncoIntents` / `EncoLink` / `EncoSnapshot` / `EncoSession` / 旧 `hook/*` 12 个类与 2 个旧测试）已删除，仓库内无引用；`hostV2` 开关与 `HOST_V2_ENABLED` 已移除。
@@ -80,3 +80,12 @@
 - **编码能力诚实化**：`PlatformCodecs` 探测本机是否存在 LDAC 编码库；缺失时不再注入 LDAC 行，`setHighQualityMode` 也拒绝下发 LDAC（本机实测无 `libldac*.so`，此前注入的 LDAC 行属伪造能力）。
 - **Hi-Res 门禁与语义**：`setLhdcEnable` / `setLhdcAudioMode(17|18)` 在未授权 HIGH_RESOLUTION 时不下发、不重连、返回失败；真机确认开启 Hi-Res 会触发一次 A2DP 重连（编码重协商），不是重启耳机。
 - **设备中心控件卡片**：保持宿主原生外观（用户要求保留原小耳机图标），模块不替换图标与标题；卡片上的断开/连接仍走统一的真实 profile 通道。
+
+## 本轮修复（2026-12-29，2.0.1）
+
+- **撤回 2.0.0**：其 Provider 每次读取都会强制刷新系统事实，而重复的未连接事实又会无条件开启新 epoch 并发布快照，形成 `读取 → 刷新 → 发布 → 通知 → 读取` 的自激环路；SystemUI 音频桥还因 `removeCallbacks(this::drain)` 每次生成新对象而累积定时链。2.0.0 已从两个发布仓库撤回。
+- **读取无副作用**：Provider 的 `poll`、`listSnapshots`、`getSnapshot`、`getOptIn`、`pollAudioActions` 全部纯读取；只有新增的显式 `refresh` RPC、蓝牙/音频系统回调与启动时刷新事实。
+- **发布幂等**：`DeviceRuntime.updateSystemFacts` 对已经断开且无活动会话/重连/待处理断开命令的重复事实不开启新 epoch、不增加 revision、不发布快照；身份变化仍只发布一次。
+- **有界通知**：音频动作队列使用独立 `/audio-actions` 通知；`SystemUiAudioBridge` 使用单个 Handler 消息保证至多一个待执行 drain 和一个 5 秒兜底任务；`BrokerClient` 用 `CoalescingDrain` 合并通知，并用 `BrokerEventCursor` 正确跨批推进、在日志 gap 时回到新 head。连接失败采用最长 30 秒的指数退避，宿主客户端每 30 秒做一次只读存活探测；Broker 进程重建时发送一次启动唤醒，让仍存活的宿主观察者重新同步。
+- **普通安装**：`BrokerProvider` 启用 `grantUriPermissions`，模块启动时为三个宿主包授予根 URI、`/events`、`/audio-actions` 的只读 URI 权限；Android 自动可见性规则允许宿主直接调用，无需 `--force-queryable`。`SetupActivity` 使用 `MAIN/INFO` 与 `de.robv.android.xposed.category.MODULE_SETTINGS` 入口，不注册桌面 `LAUNCHER`；只申请 `BLUETOOTH_CONNECT`，授权后显式刷新事实；安装/更新后从 LSPosed 模块页打开设置再启用并重启。`SetupActivity` 保留清单 `excludeFromRecents` 声明，但 Flyme 实测不会据此隐藏设置页任务；它是用户主动打开的前台页面，完成后即移除。原生弹窗 Intent 使用 `FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS`，已实测不会把临时弹窗计入最近任务。
+- **2.0.1 验收**：单测与 MEIZU 21 Pro 真机普通安装、重启、已配对未连接空闲、连接/断开回归（详见发布说明）。

@@ -1,13 +1,9 @@
 # FlymeEars
 
-> [!WARNING]
-> **2.0.0 已因严重耗电、系统卡顿问题撤回，请勿安装。已安装 2.0.0 的用户请立即卸载。**
-> 修复版正在准备中。
-
 **让第三方蓝牙耳机在 Flyme 上获得魅族耳机的系统级体验。**
 
 <p>
-  <img alt="version" src="https://img.shields.io/badge/version-2.0.0-blue?style=flat-square">
+  <img alt="version" src="https://img.shields.io/badge/version-2.0.1-blue?style=flat-square">
   <img alt="license" src="https://img.shields.io/badge/license-GPL--3.0--only-blue?style=flat-square">
   <img alt="platform" src="https://img.shields.io/badge/platform-Android%2012%2B-green?style=flat-square">
   <img alt="framework" src="https://img.shields.io/badge/framework-LSPosed-orange?style=flat-square">
@@ -17,7 +13,9 @@ FlymeEars 是一个 LSPosed 模块：它在**自己的进程**里用耳机私有
 
 > **非官方项目**，与魅族、OPPO 无隶属关系。模块会注入 SystemUI 与魅族耳机 App，属于系统级改动，安装前请阅读[免责声明](#免责声明)。
 >
-> 当前版本 **2.0.0**（2026-12-29），仅 **OPPO Enco X2** 实机验证。验证环境：魅族 21 Pro（Flyme 12.6.0.0A / Android 16）+ 魅族耳机 App `100.12.23` + OPPO Enco X2。
+> 当前版本 **2.0.1**（2026-12-29），仅 **OPPO Enco X2** 实机验证。验证环境：魅族 21 Pro（Flyme 12.6.0.0A / Android 16）+ 魅族耳机 App `100.12.23` + OPPO Enco X2。
+>
+> **2.0.0 已因严重耗电/系统卡顿问题撤回，请勿安装；如已安装请先卸载。** 2.0.1 修复了 Broker 事件环路，并支持直接通过文件管理器安装，不再需要 `--force-queryable` 或 `-g`。
 
 **适用**：已 root 并安装 LSPosed 的 Flyme 用户，使用 OPPO Enco 系列耳机。
 
@@ -78,7 +76,7 @@ FlymeEars 是一个 LSPosed 模块：它在**自己的进程**里用耳机私有
 | 机型 | 魅族 21 Pro；其他机型未验证 |
 | 框架 | LSPosed（libxposed API 102） |
 | 宿主 | 魅族耳机 App **必须精确为 `100.12.23`**；其他版本不安装 Hook（失败放行） |
-| 模块版本 | 2.0.0（`versionCode 20000`） |
+| 模块版本 | 2.0.1（`versionCode 20001`） |
 
 ### 耳机
 
@@ -114,7 +112,7 @@ FlymeEars 是一个 LSPosed 模块：它在**自己的进程**里用耳机私有
 
 没有可靠回读证据的能力（自定义 EQ、低延迟、高分辨率、查找耳机）默认**不下发**。
 
-1. 启动设置页（模块**没有桌面图标**）：`adb shell am start -n io.github.cnnceart.flymeears/.setup.SetupActivity`。
+1. 打开 LSPosed → 模块 → **FlymeEars** → 打开设置页（模块设置了 `MODULE_SETTINGS` 入口，桌面不显示独立图标；系统安装器的「打开」如可用也可进入）。未授权附近设备权限时页面会引导授予。
 2. 页面会列出 Broker 识别到的第三方耳机与该设备的实验能力复选框。
 3. 勾选需要的能力；取消勾选即恢复默认。
 
@@ -130,15 +128,12 @@ FlymeEars 是一个 LSPosed 模块：它在**自己的进程**里用耳机私有
 
 ### 步骤
 
-1. 用 adb 安装（**必须带 `--force-queryable`**，否则魅族耳机 App 解析不到模块的 `BrokerProvider`）：
+1. 从 [Releases](https://github.com/cnnceart/FlymeEars/releases) 下载 APK，在文件管理器/系统安装器中直接安装。无需 `--force-queryable`，也无需预先授予蓝牙权限。
+2. 打开 LSPosed → 模块 → 启用 **FlymeEars**，点击模块页的打开/设置入口进入 **FlymeEars 设置**，按页面提示授予「附近设备」权限。这一步还会为本机宿主授予 `BrokerProvider` 的 URI 可见性并启动模块进程。
+3. 在 LSPosed 中勾选作用域：`com.android.systemui`、`com.meizu.earphone`（可选 `com.meizu.connectivitysettings`）。
+4. 重启手机。开机广播会重新确认宿主可见性并拉起模块进程。
 
-   ```powershell
-   adb install -r -g --force-queryable FlymeEars-2.0.0.apk
-   ```
-2. 打开 LSPosed → 模块 → 启用 **FlymeEars**。
-3. 勾选作用域：`com.android.systemui`、`com.meizu.earphone`。
-4. 重启手机。
-5. 重启手机即可：开机广播会拉起模块进程并发布 `BrokerProvider`。若安装后不重启，用 `adb shell am start -n io.github.cnnceart.flymeears/.setup.SetupActivity` 启动一次，否则宿主会报 `Unknown authority io.github.cnnceart.flymeears.broker`。
+如果跳过第 2 步直接重启，应用仍处于 stopped 状态，宿主无法连接；从 LSPosed 模块页打开一次设置页并重启即可。
 
 ### 验证是否生效
 
@@ -148,7 +143,7 @@ FlymeEars 是一个 LSPosed 模块：它在**自己的进程**里用耳机私有
 
 ### 升级与卸载
 
-- **升级**：同样用 `adb install -r -g --force-queryable` 覆盖安装 → 重启手机。
+- **升级**：下载新 APK 直接覆盖安装 → 从 LSPosed 模块页打开一次 FlymeEars 设置 → 重启手机。
 - **卸载**：在 LSPosed 中停用模块 → 卸载 APK → 重启手机。
 
 ## 已知限制
@@ -170,7 +165,7 @@ FlymeEars 是一个 LSPosed 模块：它在**自己的进程**里用耳机私有
 检查 LSPosed 中模块是否启用、两个作用域是否勾选、安装后是否重启；再看日志里有没有 `FlymeEars` 的输出。
 
 **宿主报 `Unknown authority …broker` 或 `Failed to find provider info …`？**
-两种原因：① 模块 App 处于 stopped 状态（刚安装或被 force-stop），重启手机或用 adb 启动一次设置页即可；② **包可见性**：Android 12+ 只允许调用方解析它「看得见」的包提供的 Provider，普通安装方式下魅族耳机 App 看不到本模块（清单里的 `android:forceQueryable` 对用户应用不生效）。用 `adb install -r -g --force-queryable <apk>` 重装即可根治。
+确认已经从 LSPosed 模块页打开过 FlymeEars 设置并授予「附近设备」权限，然后勾选宿主作用域并重启手机。2.0.1 会在启动时向宿主授予 Provider URI 权限，不再需要 `--force-queryable`。如果应用被系统设置「强行停止」，需要重新从 LSPosed 模块页打开设置；Android 不会向处于 forced-stop 状态的应用派发后台广播。
 
 **耳机连上了但没有弹窗？**
 确认耳机名称没有被改成非 OPPO / Enco；首次连接后稍等几秒。
@@ -199,6 +194,8 @@ FlymeEars 是一个 LSPosed 模块：它在**自己的进程**里用耳机私有
 - `:core` 是不依赖 Android / LSPosed / 品牌的规范模型（设备身份、能力、观察值、命令、归并器、适配器 SPI）。
 - 命令只有在与回读匹配时才标记 CONFIRMED；ACK 不等于成功，超时恢复最后一次确认状态。
 - 跨进程控制不用 `bindService`（Flyme 包可见性会 not found），而是导出的 `BrokerProvider` + `ContentObserver`。
+- 模块启动时向三个宿主包授予 `BrokerProvider` 的只读 URI 权限；Android 的包自动可见规则因此允许宿主访问 Provider，普通安装无需 `force-queryable`。
+- Provider 的读取方法无副作用；系统事实只来自蓝牙/音频回调和首次启动、授权后的显式刷新。快照只在语义变化时发布。
 
 ## 构建与测试
 
@@ -208,7 +205,7 @@ FlymeEars 是一个 LSPosed 模块：它在**自己的进程**里用耳机私有
 .\gradlew.bat :core:test :protocol-oppo:test :runtime:test :host-meizu:test :app:testDebugUnitTest :app:assembleDebug
 ```
 
-当前全量单测 **74 项，0 失败**。产物位于 `app/build/outputs/apk/debug/app-debug.apk`。
+当前全量单测 **86 项，0 失败**。产物位于 `app/build/outputs/apk/debug/app-debug.apk`。
 
 release 构建（`assembleRelease`）沿用 debug 签名，便于直接覆盖安装；版本号在 `app/build.gradle.kts` 的 `versionCode` / `versionName`。
 

@@ -2,6 +2,24 @@
 
 本项目的重要变更都记录在这里。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [2.0.1] - 2026-12-29
+
+### 修复
+
+- 修复 Broker 读取触发系统事实刷新、重复未连接事实又无条件发布快照所造成的 `读取 → 刷新 → 发布 → 通知 → 读取` 自激环路；只读 Provider RPC 不再有副作用，系统事实只由启动、显式刷新和蓝牙/音频回调驱动。
+- `DeviceRuntime` 对重复未连接事实保持幂等，不再每次增加 epoch/revision 或发送快照；真实连接、断开与身份变化仍正常发布。
+- 音频动作队列改用独立 `/audio-actions` 通知；修复 SystemUI 音频桥每次执行都新增一条兜底定时链的问题，任意时刻至多一个待执行 drain。
+- `BrokerClient` 合并通知拉取，修复事件游标恒被截断的问题，并在 Provider 日志出现 gap 时回到新 head；连接失败改为最长 30 秒的指数退避重试。
+- 宿主客户端每 30 秒做一次只读存活探测，Broker 进程重建时发送一次启动唤醒，使模块被回收或重建后宿主无需用户操作即可重新同步快照。
+- 支持通过文件管理器/系统安装器直接安装：模块启动时向宿主包授予 `BrokerProvider` 的只读 URI 权限，满足 Android 自动包可见性，不再需要 `adb install --force-queryable` 或 `-g`。
+- 设置页支持首次授权（申请「附近设备」权限、清除 stopped 状态后显式刷新设备列表）；使用 `MAIN/INFO` 与 `de.robv.android.xposed.category.MODULE_SETTINGS` 入口，不注册桌面 `LAUNCHER`，可从 LSPosed 模块页打开，不再显示独立桌面图标。移除未使用的 `BLUETOOTH_SCAN` 权限申请。
+- 原生连接弹窗以 `FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS` 启动，避免临时弹窗在最近任务中留下后台任务卡。
+- 更新安装/升级/故障排查文档与宿主失败提示，去掉 adb 强制参数指引。
+
+### 撤回
+
+- **2.0.0 因严重耗电、系统卡顿与 SystemUI 反复被杀问题从 GitHub 两个发布仓库撤回**，请勿安装；已安装用户请先卸载。
+
 ## [1.0.0] - 2026-10-31
 
 首个正式版本，已在魅族 21 Pro（Flyme 12.6 / Android 16）+ OPPO Enco X2（固件 154.154.120）实机验证。
