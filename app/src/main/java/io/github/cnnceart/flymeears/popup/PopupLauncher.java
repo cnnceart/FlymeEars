@@ -1,5 +1,6 @@
 package io.github.cnnceart.flymeears.popup;
 
+import android.annotation.SuppressLint;
 import android.bluetooth.BluetoothDevice;
 import android.content.Context;
 import android.content.Intent;
@@ -108,6 +109,7 @@ public final class PopupLauncher {
         return charging ? (percent | 0x80) : percent;
     }
 
+    @SuppressLint("MissingPermission")
     private static String displayName(BluetoothDevice device, Appearance appearance) {
         String name = device.getName();
         if (name != null && !name.isEmpty()) return name;
@@ -115,12 +117,13 @@ public final class PopupLauncher {
     }
 
     private static Intent baseIntent(ClassLoader loader, Object mzfpDevice) {
-        // 只用 NEW_TASK：弹窗从 SystemUI 拉起，需要独立任务；
-        // 但绝不能加 MULTIPLE_TASK —— 那样每弹一次就新开一个魅族耳机任务，
-        // 最近任务里会堆出一排「魅族耳机」卡片。
+        // The dialog is a real Activity in the earphone package, so starting it from
+        // SystemUI needs NEW_TASK. Keep it out of recents so the transient dialog does not
+        // leave a background task card; avoid MULTIPLE_TASK unless isolation is required.
         return new Intent()
                 .setClassName(PACKAGE, ACTIVITY)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                        | Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS)
                 .putExtra("DIALOG_TYPE_KEY", 1)
                 .putExtra("MZFP_DEVICE_KEY", (Parcelable) mzfpDevice)
                 .putExtra("IS_CONNECTED", true);
