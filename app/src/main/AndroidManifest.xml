@@ -13,17 +13,17 @@
     <!-- 首次打开设置页会授予宿主 BrokerProvider 的 URI 读取权限；Android 的自动可见性
          规则因此允许宿主访问 Provider，普通安装不再需要 force-queryable 参数。 -->
     <application
-        android:label="FlymeEars"
+        android:label="${appLabel}"
         android:icon="@android:drawable/ic_menu_compass"
         android:allowBackup="false"
-        android:theme="@android:style/Theme.DeviceDefault.DayNight">
+        android:theme="@style/Theme.FlymeEars">
 
 
         <!-- 首次安装后从 LSPosed 管理器（或系统“打开”）进入设置页，授予附近设备权限并清除
              stopped 状态；不注册 LAUNCHER，桌面不显示独立图标。设置页也不进入最近任务。 -->
         <activity
             android:name=".setup.SetupActivity"
-            android:label="FlymeEars"
+            android:label="${appLabel}"
             android:excludeFromRecents="true"
             android:exported="true">
             <intent-filter>

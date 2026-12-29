@@ -89,3 +89,10 @@
 - **有界通知**：音频动作队列使用独立 `/audio-actions` 通知；`SystemUiAudioBridge` 使用单个 Handler 消息保证至多一个待执行 drain 和一个 5 秒兜底任务；`BrokerClient` 用 `CoalescingDrain` 合并通知，并用 `BrokerEventCursor` 正确跨批推进、在日志 gap 时回到新 head。连接失败采用最长 30 秒的指数退避，宿主客户端每 30 秒做一次只读存活探测；Broker 进程重建时发送一次启动唤醒，让仍存活的宿主观察者重新同步。
 - **普通安装**：`BrokerProvider` 启用 `grantUriPermissions`，模块启动时为三个宿主包授予根 URI、`/events`、`/audio-actions` 的只读 URI 权限；Android 自动可见性规则允许宿主直接调用，无需 `--force-queryable`。`SetupActivity` 使用 `MAIN/INFO` 与 `de.robv.android.xposed.category.MODULE_SETTINGS` 入口，不注册桌面 `LAUNCHER`；只申请 `BLUETOOTH_CONNECT`，授权后显式刷新事实；安装/更新后从 LSPosed 模块页打开设置再启用并重启。`SetupActivity` 保留清单 `excludeFromRecents` 声明，但 Flyme 实测不会据此隐藏设置页任务；它是用户主动打开的前台页面，完成后即移除。原生弹窗 Intent 使用 `NEW_TASK | MULTIPLE_TASK | EXCLUDE_FROM_RECENTS`：已实测弹窗不会把临时任务计入最近任务，任务在原生弹窗 30 秒自动收起后由系统移除，且不会带出后台详情页。宿主侧不再在快照回调里调用 `activity.finish()` 强关原生弹窗——实测提前结束 Activity 会让原生延迟的 Fragment `dismiss()` 崩溃。
 - **2.0.1 验收**：单测与 MEIZU 21 Pro 真机普通安装、重启、已配对未连接空闲、连接/断开回归（详见发布说明）。
+
+## 设置页与权限流程（2026-12-29，2.1.0）
+
+- **普通用户界面**：设置页使用 Android 平台控件 + XML drawable + 平台 DayNight 主题，不引入 AppCompat/Material/AndroidX UI 依赖；包含权限状态、LSPosed 宿主接入状态、已识别耳机和按设备实验功能。普通用户只看到中文名称与行为说明，不显示 `adapterId`、`READY` 或原始能力枚举。
+- **权限**：仍只申请 `BLUETOOTH_CONNECT`。首次进入不立即弹系统框，先说明用途，用户点击按钮后通过平台 `requestPermissions/onRequestPermissionsResult` 请求；拒绝后可重试，永久拒绝后打开系统应用详情页。应用不请求 root 权限，也不 Hook 系统权限检查。
+- **宿主接入状态**：`BrokerProvider` 记录白名单宿主包最近调用时间，通过只读 `getHostStatus` RPC 提供给设置页；90 秒内视为已接入，用于提示用户检查 LSPosed 作用域和重启状态。不记录或暴露用户隐私数据。
+- **开发者模式**：由构建类型注入 `BuildConfig.DEVELOPER_UI`；debug 为 true，显示原始设备快照、宿主时间戳与复制诊断功能，版本名带 `-dev`；release 为 false，不渲染开发者卡片。

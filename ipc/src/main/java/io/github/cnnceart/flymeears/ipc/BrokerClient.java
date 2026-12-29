@@ -16,7 +16,9 @@ import io.github.cnnceart.flymeears.core.DeviceSnapshot;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
@@ -315,6 +317,20 @@ public final class BrokerClient {
             Log.w(TAG, "broker client: refresh 失败", error);
             return false;
         }
+    }
+
+    /** Milliseconds since each allowlisted host last called the broker, or -1 when never seen. */
+    public Map<String, Long> getHostSeenAges() {
+        Map<String, Long> result = new LinkedHashMap<>();
+        try {
+            Bundle out = call("getHostStatus", null, null);
+            for (String host : BrokerContract.ALLOWED_HOST_PACKAGES) {
+                result.put(host, out.getLong(host, -1L));
+            }
+        } catch (Throwable error) {
+            Log.w(TAG, "broker client: getHostStatus 失败", error);
+        }
+        return result;
     }
 
     /** Pending Bluetooth profile actions for a system process that may touch profiles. */

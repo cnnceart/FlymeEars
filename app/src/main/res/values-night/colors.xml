@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="page_background">#121316</color>
+    <color name="card_background">#1D1F23</color>
+    <color name="card_stroke">#3A3E46</color>
+    <color name="text_primary">#E6E1E5</color>
+    <color name="text_secondary">#A8ABB2</color>
+    <color name="divider">#3A3E46</color>
+    <color name="brand_primary">#A8C7FA</color>
+    <color name="brand_on_primary">#003063</color>
+    <color name="button_outline">#5A606B</color>
+    <color name="button_ripple">#40000000</color>
+    <color name="status_good">#7BD88F</color>
+    <color name="status_muted">#A8ABB2</color>
+</resources>

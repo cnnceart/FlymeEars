@@ -11,8 +11,9 @@ android {
         applicationId = (project.findProperty("appId") as String?) ?: "io.github.cnnceart.flymeears"
         minSdk = 31
         targetSdk = 36
-        versionCode = 20001
-        versionName = "2.0.1"
+        versionCode = 20100
+        versionName = "2.1.0"
+        manifestPlaceholders["appLabel"] = "FlymeEars"
     }
 
     compileOptions {
@@ -32,10 +33,16 @@ android {
     }
 
     buildTypes {
+        getByName("debug") {
+            buildConfigField("boolean", "DEVELOPER_UI", "true")
+            versionNameSuffix = "-dev"
+            manifestPlaceholders["appLabel"] = "FlymeEars Dev"
+        }
         getByName("release") {
             // LSPosed 模块没有单独的发布密钥，用 debug 签名保证可直接安装升级。
             signingConfig = signingConfigs.getByName("debug")
             isMinifyEnabled = false
+            buildConfigField("boolean", "DEVELOPER_UI", "false")
         }
     }
 

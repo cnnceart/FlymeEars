@@ -8,6 +8,7 @@ import android.net.Uri;
 import android.os.Binder;
 import android.os.Bundle;
 import android.os.Process;
+import android.os.SystemClock;
 import io.github.cnnceart.flymeears.core.Capability;
 import io.github.cnnceart.flymeears.core.Command;
 import io.github.cnnceart.flymeears.core.DeviceId;
@@ -21,16 +22,28 @@ import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /** Typed cross-process broker API for allowlisted host UIDs that hold broker URI visibility grants. */
 public final class BrokerProvider extends ContentProvider {
+    private final ConcurrentHashMap<String, Long> lastHostSeen = new ConcurrentHashMap<>();
     @Override public boolean onCreate() { return true; }
 
     @Override
     public Bundle call(String method, String arg, Bundle extras) {
-        enforceAllowed();
+        String caller = allowedCallerPackage();
+        if (caller != null) lastHostSeen.put(caller, SystemClock.elapsedRealtime());
         BrokerProcess process = BrokerProcess.get(getContext());
         switch (method) {
+            case "getHostStatus": {
+                Bundle out = new Bundle();
+                long now = SystemClock.elapsedRealtime();
+                for (String host : BrokerContract.ALLOWED_HOST_PACKAGES) {
+                    Long seen = lastHostSeen.get(host);
+                    out.putLong(host, seen == null ? -1L : Math.max(0L, now - seen));
+                }
+                return out;
+            }
             case "refresh": {
                 process.refreshFacts();
                 Bundle out = new Bundle();
@@ -147,9 +160,10 @@ public final class BrokerProvider extends ContentProvider {
         return set;
     }
 
-    private void enforceAllowed() {
+    /** Returns the allowlisted caller package, or null for the module's own UID. */
+    private String allowedCallerPackage() {
         int uid = Binder.getCallingUid();
-        if (uid == Process.myUid()) return;
+        if (uid == Process.myUid()) return null;
         String[] packages;
         try {
             Context context = getContext();
@@ -159,7 +173,7 @@ public final class BrokerProvider extends ContentProvider {
         }
         if (packages != null) {
             for (String pkg : packages) {
-                if (BrokerContract.isAllowedHost(pkg)) return;
+                if (BrokerContract.isAllowedHost(pkg)) return pkg;
             }
         }
         throw new SecurityException("caller uid " + uid + " is not an allowlisted host");

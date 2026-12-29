@@ -3,7 +3,7 @@
 **让第三方蓝牙耳机在 Flyme 上获得魅族耳机的系统级体验。**
 
 <p>
-  <img alt="version" src="https://img.shields.io/badge/version-2.0.1-blue?style=flat-square">
+  <img alt="version" src="https://img.shields.io/badge/version-2.1.0-blue?style=flat-square">
   <img alt="license" src="https://img.shields.io/badge/license-GPL--3.0--only-blue?style=flat-square">
   <img alt="platform" src="https://img.shields.io/badge/platform-Android%2012%2B-green?style=flat-square">
   <img alt="framework" src="https://img.shields.io/badge/framework-LSPosed-orange?style=flat-square">
@@ -13,7 +13,7 @@ FlymeEars 是一个 LSPosed 模块：它在**自己的进程**里用耳机私有
 
 > **非官方项目**，与魅族、OPPO 无隶属关系。模块会注入 SystemUI 与魅族耳机 App，属于系统级改动，安装前请阅读[免责声明](#免责声明)。
 >
-> 当前版本 **2.0.1**（2026-12-29），仅 **OPPO Enco X2** 实机验证。验证环境：魅族 21 Pro（Flyme 12.6.0.0A / Android 16）+ 魅族耳机 App `100.12.23` + OPPO Enco X2。
+> 当前版本 **2.1.0**（2026-12-29），仅 **OPPO Enco X2** 实机验证。验证环境：魅族 21 Pro（Flyme 12.6.0.0A / Android 16）+ 魅族耳机 App `100.12.23` + OPPO Enco X2。
 >
 > **2.0.0 已因严重耗电/系统卡顿问题撤回，请勿安装；如已安装请先卸载。** 2.0.1 修复了 Broker 事件环路，并支持直接通过文件管理器安装，不再需要 `--force-queryable` 或 `-g`。
 
@@ -76,7 +76,7 @@ FlymeEars 是一个 LSPosed 模块：它在**自己的进程**里用耳机私有
 | 机型 | 魅族 21 Pro；其他机型未验证 |
 | 框架 | LSPosed（libxposed API 102） |
 | 宿主 | 魅族耳机 App **必须精确为 `100.12.23`**；其他版本不安装 Hook（失败放行） |
-| 模块版本 | 2.0.1（`versionCode 20001`） |
+| 模块版本 | 2.1.0（`versionCode 20100`） |
 
 ### 耳机
 
@@ -112,9 +112,9 @@ FlymeEars 是一个 LSPosed 模块：它在**自己的进程**里用耳机私有
 
 没有可靠回读证据的能力（自定义 EQ、低延迟、高分辨率、查找耳机）默认**不下发**。
 
-1. 打开 LSPosed → 模块 → **FlymeEars** → 打开设置页（模块设置了 `MODULE_SETTINGS` 入口，桌面不显示独立图标；系统安装器的「打开」如可用也可进入）。未授权附近设备权限时页面会引导授予。
-2. 页面会列出 Broker 识别到的第三方耳机与该设备的实验能力复选框。
-3. 勾选需要的能力；取消勾选即恢复默认。
+1. 打开 LSPosed → 模块 → **FlymeEars** → 打开设置页（模块设置了 `MODULE_SETTINGS` 入口，桌面不显示独立图标；系统安装器的「打开」如可用也可进入）。
+2. 首次进入设置页会先说明权限用途，点击「授予附近设备权限」后再弹出系统授权框；授权后显示已识别的耳机与 LSPosed 宿主接入状态。系统弹窗由 Android 的“附近设备”权限组生成，实际申请的只是 `BLUETOOTH_CONNECT`，模块不调用扫描 API。
+3. 在「实验功能」卡片中用中文名称按设备开启或关闭实验能力；取消勾选即恢复默认。原始 `adapterId`、状态枚举和能力枚举等诊断信息只在 debug 构建的「开发者信息」中显示。
 
 授权按设备 MAC 持久化在模块进程的 SQLite 中（`flymeears_broker.db`），模块进程重启后仍然生效；宿主进程通过 `BrokerProvider` 读取，约 1.5 秒内生效，无需重启魅族耳机 App。
 
@@ -129,7 +129,7 @@ FlymeEars 是一个 LSPosed 模块：它在**自己的进程**里用耳机私有
 ### 步骤
 
 1. 从 [Releases](https://github.com/cnnceart/FlymeEars/releases) 下载 APK，在文件管理器/系统安装器中直接安装。无需 `--force-queryable`，也无需预先授予蓝牙权限。
-2. 打开 LSPosed → 模块 → 启用 **FlymeEars**，点击模块页的打开/设置入口进入 **FlymeEars 设置**，按页面提示授予「附近设备」权限。这一步还会为本机宿主授予 `BrokerProvider` 的 URI 可见性并启动模块进程。
+2. 打开 LSPosed → 模块 → 启用 **FlymeEars**，点击模块页的打开/设置入口进入 **FlymeEars 设置**，点击页面上的「授予附近设备权限」并在系统弹窗中允许。这一步还会为本机宿主授予 `BrokerProvider` 的 URI 可见性并启动模块进程。
 3. 在 LSPosed 中勾选作用域：`com.android.systemui`、`com.meizu.earphone`（可选 `com.meizu.connectivitysettings`）。
 4. 重启手机。开机广播会重新确认宿主可见性并拉起模块进程。
 
@@ -162,10 +162,10 @@ FlymeEars 是一个 LSPosed 模块：它在**自己的进程**里用耳机私有
 ## 常见问题
 
 **装完没有效果？**
-检查 LSPosed 中模块是否启用、两个作用域是否勾选、安装后是否重启；再看日志里有没有 `FlymeEars` 的输出。
+先看设置页的「LSPosed 宿主状态」：若系统界面/魅族耳机显示「尚未接入」，检查 LSPosed 中模块是否启用、作用域是否勾选、安装后是否重启；再看日志里有没有 `FlymeEars` 的输出。
 
 **宿主报 `Unknown authority …broker` 或 `Failed to find provider info …`？**
-确认已经从 LSPosed 模块页打开过 FlymeEars 设置并授予「附近设备」权限，然后勾选宿主作用域并重启手机。2.0.1 会在启动时向宿主授予 Provider URI 权限，不再需要 `--force-queryable`。如果应用被系统设置「强行停止」，需要重新从 LSPosed 模块页打开设置；Android 不会向处于 forced-stop 状态的应用派发后台广播。
+确认已经从 LSPosed 模块页打开过 FlymeEars 设置并授予「附近设备」权限，然后勾选宿主作用域并重启手机。2.0.1 起模块会在启动时向宿主授予 Provider URI 权限，不再需要 `--force-queryable`。如果应用被系统设置「强行停止」，需要重新从 LSPosed 模块页打开设置；Android 不会向处于 forced-stop 状态的应用派发后台广播。
 
 **耳机连上了但没有弹窗？**
 确认耳机名称没有被改成非 OPPO / Enco；首次连接后稍等几秒。
@@ -208,6 +208,13 @@ FlymeEars 是一个 LSPosed 模块：它在**自己的进程**里用耳机私有
 当前全量单测 **86 项，0 失败**。产物位于 `app/build/outputs/apk/debug/app-debug.apk`。
 
 release 构建（`assembleRelease`）沿用 debug 签名，便于直接覆盖安装；版本号在 `app/build.gradle.kts` 的 `versionCode` / `versionName`。
+
+### 普通构建与开发者构建
+
+- `assembleDebug`：显示「开发者信息」卡片（版本/进程/宿主最近调用时间、设备 MAC/adapterId/连接状态/epoch/revision、能力验证与原始观察值），支持复制诊断文本；版本名带 `-dev` 后缀，模块显示名带 `Dev`。
+- `assembleRelease`：只显示面向用户的设置、权限、宿主接入状态和设备/实验功能，不编译显示原始诊断面板（由 `BuildConfig.DEVELOPER_UI` 控制）。
+- 权限仍由用户在首次打开设置页时通过系统弹窗授予；release 不自动申请 root 或绕过权限。开发者安装 debug 包后可用 `adb shell pm grant io.github.cnnceart.flymeears android.permission.BLUETOOTH_CONNECT` 预授权，但不要在正式用户流程中依赖。
+- 设置页使用 Android 平台控件、平台 DayNight 主题与 XML drawable，不引入 AppCompat/Material/AndroidX UI 依赖；权限请求使用平台 `requestPermissions`/`onRequestPermissionsResult`，首次先展示用途说明，用户点击后请求；拒绝后保留重试提示，永久拒绝后提供「去系统设置开启权限」。
 
 ## 致谢
 

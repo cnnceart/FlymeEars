@@ -10,9 +10,11 @@ public final class BrokerContract {
     public static final String AUTHORITY_SUFFIX = ".broker";
     public static final String EVENTS_PATH = "events";
     public static final String AUDIO_ACTIONS_PATH = "audio-actions";
+    public static final String HOST_SYSTEMUI = "com.android.systemui";
+    public static final String HOST_EARPHONE = "com.meizu.earphone";
+    public static final String HOST_CONNECTIVITY = "com.meizu.connectivitysettings";
     public static final List<String> ALLOWED_HOST_PACKAGES = Collections.unmodifiableList(
-            Arrays.asList("com.android.systemui", "com.meizu.earphone",
-                    "com.meizu.connectivitysettings"));
+            Arrays.asList(HOST_SYSTEMUI, HOST_EARPHONE, HOST_CONNECTIVITY));
 
     private BrokerContract() { }
 

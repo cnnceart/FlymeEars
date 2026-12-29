@@ -2,6 +2,17 @@
 
 本项目的重要变更都记录在这里。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [2.1.0] - 2026-12-29
+
+### 变更
+
+- 重做 FlymeEars 设置页：使用 Android 平台控件、DayNight 主题与 XML drawable 实现卡片布局与资源化文案，面向普通用户展示权限、LSPosed 宿主接入状态、已识别耳机和中文实验功能开关；不再展示 `adapterId`、`READY`、原始能力枚举等开发信息。
+- 权限流程使用平台 `requestPermissions`/`onRequestPermissionsResult`：首次进入先说明用途，用户点击「授予附近设备权限」后请求；拒绝后保留重试，永久拒绝时提供「去系统设置开启权限」并支持从系统设置返回/撤销后的状态恢复。
+- 不引入 AppCompat/Material/AndroidX UI 依赖，release APK 从 Material 版本的约 14.35 MB 降回约 5.18 MB。
+- BrokerProvider 记录白名单宿主包最近调用时间，设置页显示 SystemUI/魅族耳机是否已接入，便于确认 LSPosed 作用域和重启是否生效。
+- 引入 debug/release 构建差异：`BuildConfig.DEVELOPER_UI` 仅在 debug 构建打开「开发者信息」卡片，显示版本/进程/宿主时间戳/设备原始快照并提供复制诊断；release 构建不渲染该面板。debug 版本名带 `-dev`，显示名带 `Dev`。
+- release 构建仍不自动申请 root 或绕过运行时权限；开发者可在 debug 构建使用 `adb shell pm grant` 预授权。
+
 ## [2.0.1] - 2026-12-29
 
 ### 修复
