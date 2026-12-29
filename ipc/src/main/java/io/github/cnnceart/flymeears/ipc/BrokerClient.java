@@ -31,6 +31,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public final class BrokerClient {
     private static final String TAG = "FlymeEars";
     private static final long RETRY_DELAY_MS = 1200L;
+    private static final long RETRY_MAX_DELAY_MS = 30_000L;
+    private static final long LIVENESS_POLL_MS = 30_000L;
 
     public interface EventListener {
         void onSnapshot(DeviceSnapshot snapshot);
@@ -48,12 +50,21 @@ public final class BrokerClient {
         thread.setDaemon(true);
         return thread;
     });
+    private final CoalescingDrain drains = new CoalescingDrain(io, this::drainEvents);
+    private final BrokerEventCursor cursor = new BrokerEventCursor();
+    private final Runnable liveness = new Runnable() {
+        @Override public void run() {
+            if (!registered.get()) return;
+            main.postDelayed(this, LIVENESS_POLL_MS);
+            if (connected.get() && observerAttached.get()) drains.request();
+        }
+    };
     private final CopyOnWriteArrayList<EventListener> listeners = new CopyOnWriteArrayList<>();
     private final AtomicBoolean registered = new AtomicBoolean();
     private final AtomicBoolean observerAttached = new AtomicBoolean();
     private final AtomicBoolean connected = new AtomicBoolean();
     private final AtomicBoolean retryPending = new AtomicBoolean();
-    private volatile long since;
+    private volatile long retryDelayMs = RETRY_DELAY_MS;
     private volatile EventListener connectionListener;
 
     private final ContentObserver observer = new ContentObserver(main) {
@@ -88,11 +99,15 @@ public final class BrokerClient {
         registered.set(true);
         ensureObserver();
         io.execute(this::refreshInitial);
+        main.removeCallbacks(liveness);
+        main.postDelayed(liveness, LIVENESS_POLL_MS);
         return true;
     }
 
     public void disconnect() {
         registered.set(false);
+        drains.cancel();
+        main.removeCallbacks(liveness);
         if (observerAttached.compareAndSet(true, false)) {
             try { resolver.unregisterContentObserver(observer); } catch (Throwable ignored) { }
         }
@@ -121,7 +136,8 @@ public final class BrokerClient {
             Bundle out = call("listSnapshots", null, null);
             long head = out.getLong("head", 0L);
             ensureObserver();
-            since = head;
+            cursor.reset(head);
+            retryDelayMs = RETRY_DELAY_MS;
             setConnected(true);
             if (!observerAttached.get()) retryLater();
         } catch (Throwable error) {
@@ -133,32 +149,33 @@ public final class BrokerClient {
 
     private void retryLater() {
         if (!registered.get() || !retryPending.compareAndSet(false, true)) return;
+        long delay = retryDelayMs;
+        retryDelayMs = Math.min(RETRY_MAX_DELAY_MS, delay * 2L);
         main.postDelayed(() -> {
             retryPending.set(false);
             if (registered.get() && (!connected.get() || !observerAttached.get())) {
                 io.execute(this::refreshInitial);
             }
-        }, RETRY_DELAY_MS);
+        }, delay);
     }
 
     private void scheduleDrain() {
-        if (registered.get() && observerAttached.get()) io.execute(this::drainEvents);
+        if (!registered.get() || !observerAttached.get()) return;
+        drains.request();
     }
 
     private void drainEvents() {
         if (!registered.get()) return;
         try {
+            boolean morePending = false;
             for (int rounds = 0; rounds < 16; rounds++) {
+                long previousSince = cursor.position();
                 Bundle out = call("poll", null, sinceExtras());
                 boolean gap = out.getBoolean("gap", false);
-                long nextHead = out.getLong("head", since);
+                long nextHead = out.getLong("head", cursor.position());
                 ArrayList<DeviceSnapshotParcel> snapshots = parcelSnapshots(out);
                 ArrayList<CommandResultParcel> results = parcelResults(out);
-                if (snapshots.isEmpty() && results.isEmpty()) {
-                    since = Math.max(since, nextHead);
-                    setConnected(true);
-                    return;
-                }
+                setConnected(true);
                 for (DeviceSnapshotParcel parcel : snapshots) {
                     if (parcel == null) continue;
                     DeviceSnapshot snapshot = parcel.toSnapshot();
@@ -173,10 +190,12 @@ public final class BrokerClient {
                         for (EventListener listener : listeners) listener.onCommandResult(result);
                     });
                 }
-                since = Math.max(since, nextHead);
-                if (nextHead <= since) return;
+                cursor.advance(nextHead, gap);
+                morePending = nextHead > previousSince;
+                if (!morePending) return;
                 // Loop once more to cover events appended while this batch was being processed.
             }
+            if (morePending) drains.request();
         } catch (Throwable error) {
             Log.w(TAG, "broker client: 拉取事件失败", error);
             setConnected(false);
@@ -186,7 +205,7 @@ public final class BrokerClient {
 
     private Bundle sinceExtras() {
         Bundle extras = new Bundle();
-        extras.putLong("since", since);
+        extras.putLong("since", cursor.position());
         return extras;
     }
 
@@ -284,6 +303,17 @@ public final class BrokerClient {
         } catch (Throwable error) {
             Log.w(TAG, "broker client: setOptIn 失败", error);
             return Collections.emptySet();
+        }
+    }
+
+    /** Asks the broker to re-read system facts; never invoked implicitly by read methods. */
+    public boolean refreshFacts() {
+        try {
+            call("refresh", null, null);
+            return true;
+        } catch (Throwable error) {
+            Log.w(TAG, "broker client: refresh 失败", error);
+            return false;
         }
     }
 

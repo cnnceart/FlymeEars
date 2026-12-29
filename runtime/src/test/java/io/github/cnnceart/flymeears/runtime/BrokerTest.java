@@ -225,6 +225,54 @@ public final class BrokerTest {
     }
 
     @Test
+    public void repeatedDisconnectedFactsDoNotRepublishOrResetEpoch() {
+        Fixture f = new Fixture(false, true);
+        f.disconnect("Test Idle", A);
+        DeviceSnapshot settled = f.broker.snapshot(A);
+        assertNotNull(settled);
+        assertEquals(ConnectionState.DISCONNECTED,
+                settled.value(Attribute.CONNECTION, ConnectionState.class));
+        int events = f.snapshots.size();
+
+        f.disconnect("Test Idle", A);
+        f.disconnect("Test Idle", A);
+
+        assertEquals(events, f.snapshots.size());
+        DeviceSnapshot after = f.broker.snapshot(A);
+        assertEquals(settled.revision(), after.revision());
+        assertEquals(settled.sessionEpoch(), after.sessionEpoch());
+
+        // A real identity change is still published once, without opening a new connection epoch.
+        f.broker.onSystemFacts(new SystemFacts(A, true, false, false, "Test Idle Renamed",
+                java.util.Set.of()));
+        assertEquals(events + 1, f.snapshots.size());
+        assertEquals("Test Idle Renamed", f.broker.snapshot(A).identity().bluetoothName());
+        assertEquals(settled.sessionEpoch(), f.broker.snapshot(A).sessionEpoch());
+        f.broker.shutdown();
+    }
+
+    @Test(timeout = 6000)
+    public void aRealDisconnectPublishesOnceThenRepeatedFactsAreIgnored() throws Exception {
+        Fixture f = new Fixture(true, true);
+        f.connect("Test Disconnect Once", A);
+        f.awaitSnapshot(A, s -> s.value(Attribute.CONNECTION, ConnectionState.class)
+                == ConnectionState.READY);
+        f.snapshots.clear();
+
+        f.disconnect("Test Disconnect Once", A);
+        assertEquals(1, f.snapshots.size());
+        DeviceSnapshot disconnected = f.broker.snapshot(A);
+        assertEquals(ConnectionState.DISCONNECTED,
+                disconnected.value(Attribute.CONNECTION, ConnectionState.class));
+
+        f.disconnect("Test Disconnect Once", A);
+        assertEquals(1, f.snapshots.size());
+        assertEquals(disconnected.revision(), f.broker.snapshot(A).revision());
+        assertEquals(disconnected.sessionEpoch(), f.broker.snapshot(A).sessionEpoch());
+        f.broker.shutdown();
+    }
+
+    @Test
     public void audioActionQueueHandsActionsToTheSystemProcess() {
         AudioActionQueue queue = new AudioActionQueue();
         AudioActionQueue.Action action = queue.enqueue(A, AudioActionQueue.DISCONNECT);

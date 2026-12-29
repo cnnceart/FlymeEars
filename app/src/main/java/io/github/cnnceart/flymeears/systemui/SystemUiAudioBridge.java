@@ -9,6 +9,7 @@ import android.net.Uri;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.util.Log;
+import io.github.cnnceart.flymeears.ipc.BrokerContract;
 import io.github.cnnceart.flymeears.host.MeizuBrokerBridge;
 import io.github.cnnceart.flymeears.ipc.BrokerClient;
 import java.lang.reflect.Method;
@@ -21,10 +22,11 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /**
  * Executes Bluetooth profile connect/disconnect inside SystemUI, where the hidden profile APIs
  * are reachable. The module process only enqueues actions through the broker provider and is
- * woken by the provider's change notification; a slow fallback poll covers a lost notification.
+ * woken by a dedicated action notification; a slow fallback poll covers a lost notification.
  */
 final class SystemUiAudioBridge {
     private static final String TAG = "FlymeEars";
+    private static final int MSG_DRAIN = 1;
     private static final long FALLBACK_POLL_MS = 5_000L;
     private static final long ACTION_TIMEOUT_MS = 3_000L;
     private static final int LE_AUDIO_PROFILE = 22;
@@ -45,14 +47,20 @@ final class SystemUiAudioBridge {
         this.client = new BrokerClient(this.context, authority);
         HandlerThread thread = new HandlerThread("FlymeEars-audio-bridge");
         thread.start();
-        this.handler = new Handler(thread.getLooper());
+        this.handler = new Handler(thread.getLooper(), message -> {
+            if (message.what == MSG_DRAIN) {
+                drain();
+                return true;
+            }
+            return false;
+        });
         this.observer = new ContentObserver(handler) {
-            @Override public void onChange(boolean selfChange) { handler.post(SystemUiAudioBridge.this::drain); }
-            @Override public void onChange(boolean selfChange, Uri uri) { handler.post(SystemUiAudioBridge.this::drain); }
+            @Override public void onChange(boolean selfChange) { requestDrain(); }
+            @Override public void onChange(boolean selfChange, Uri uri) { requestDrain(); }
         };
         try {
             this.context.getContentResolver().registerContentObserver(
-                    Uri.parse("content://" + authority + "/events"), true, observer);
+                    BrokerContract.audioActionsUri(MeizuBrokerBridge.MODULE_PACKAGE), true, observer);
         } catch (Throwable error) {
             Log.w(TAG, "audio bridge: 注册观察者失败", error);
         }
@@ -64,10 +72,20 @@ final class SystemUiAudioBridge {
                 if (instance == null) {
                     SystemUiAudioBridge created = new SystemUiAudioBridge(context);
                     instance = created;
-                    created.handler.post(created::drain);
+                    created.requestDrain();
                 }
             }
         }
+    }
+
+    private void requestDrain() {
+        handler.removeMessages(MSG_DRAIN);
+        handler.sendEmptyMessage(MSG_DRAIN);
+    }
+
+    private void scheduleFallback() {
+        handler.removeMessages(MSG_DRAIN);
+        handler.sendEmptyMessageDelayed(MSG_DRAIN, FALLBACK_POLL_MS);
     }
 
     private void drain() {
@@ -81,8 +99,7 @@ final class SystemUiAudioBridge {
         } catch (Throwable error) {
             Log.w(TAG, "audio bridge: 处理动作失败", error);
         } finally {
-            handler.removeCallbacks(this::drain);
-            handler.postDelayed(this::drain, FALLBACK_POLL_MS);
+            scheduleFallback();
         }
     }
 

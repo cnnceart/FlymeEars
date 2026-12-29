@@ -12,29 +12,31 @@ import io.github.cnnceart.flymeears.core.Capability;
 import io.github.cnnceart.flymeears.core.Command;
 import io.github.cnnceart.flymeears.core.DeviceId;
 import io.github.cnnceart.flymeears.core.DeviceSnapshot;
+import io.github.cnnceart.flymeears.ipc.BrokerContract;
 import io.github.cnnceart.flymeears.ipc.CommandRequestParcel;
 import io.github.cnnceart.flymeears.ipc.DeviceSnapshotParcel;
 import io.github.cnnceart.flymeears.runtime.AudioActionQueue;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 
-/** Typed cross-process broker API for allowlisted host UIDs; content URIs need no package visibility. */
+/** Typed cross-process broker API for allowlisted host UIDs that hold broker URI visibility grants. */
 public final class BrokerProvider extends ContentProvider {
-    private static final List<String> ALLOWED = Arrays.asList(
-            "com.android.systemui", "com.meizu.earphone", "com.meizu.connectivitysettings");
-
     @Override public boolean onCreate() { return true; }
 
     @Override
     public Bundle call(String method, String arg, Bundle extras) {
         enforceAllowed();
         BrokerProcess process = BrokerProcess.get(getContext());
-        process.refreshFacts();
         switch (method) {
+            case "refresh": {
+                process.refreshFacts();
+                Bundle out = new Bundle();
+                out.putLong("head", process.head());
+                return out;
+            }
             case "listSnapshots": {
                 Bundle out = new Bundle();
                 out.putParcelableArrayList("snapshots",
@@ -157,7 +159,7 @@ public final class BrokerProvider extends ContentProvider {
         }
         if (packages != null) {
             for (String pkg : packages) {
-                if (ALLOWED.contains(pkg)) return;
+                if (BrokerContract.isAllowedHost(pkg)) return;
             }
         }
         throw new SecurityException("caller uid " + uid + " is not an allowlisted host");

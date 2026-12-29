@@ -187,22 +187,31 @@ final class DeviceRuntime {
                 audioConnected = false;
             } else {
                 audioConnected = false;
-                if (pendingDisconnectToken != null) {
-                    CommandResult result = commands.confirmed(id, pendingDisconnectToken, now);
-                    if (result != null) results = append(results, result);
-                    pendingDisconnectToken = null;
+                boolean alreadyDisconnected = snapshot.value(
+                        Attribute.CONNECTION, ConnectionState.class) == ConnectionState.DISCONNECTED;
+                boolean needsCleanup = handle != null || reconnectFuture != null
+                        || pendingDisconnectToken != null;
+                if (!alreadyDisconnected || needsCleanup) {
+                    if (pendingDisconnectToken != null) {
+                        CommandResult result = commands.confirmed(id, pendingDisconnectToken, now);
+                        if (result != null) results = append(results, result);
+                        pendingDisconnectToken = null;
+                    }
+                    LinkHandle detached = detachCurrentLocked();
+                    if (detached != null) closing = detached;
+                    cancelReconnectLocked();
+                    reconnectFailures = 0;
+                    userDisconnected = false;
+                    List<CommandResult> cancelled = commands.cancelDevice(id, "audio disconnected", now);
+                    results = appendAll(results, cancelled);
+                    if (!alreadyDisconnected) {
+                        nextEpoch++;
+                        snapshot = StateReducer.beginEpoch(snapshot, nextEpoch);
+                        snapshot = StateReducer.accept(snapshot, new ObservationEvent(id, nextEpoch,
+                                Attribute.CONNECTION, ConnectionState.DISCONNECTED, Source.SYSTEM, now));
+                        changed = snapshot;
+                    }
                 }
-                closing = detachCurrentLocked();
-                cancelReconnectLocked();
-                reconnectFailures = 0;
-                userDisconnected = false;
-                List<CommandResult> cancelled = commands.cancelDevice(id, "audio disconnected", now);
-                results = appendAll(results, cancelled);
-                nextEpoch++;
-                snapshot = StateReducer.beginEpoch(snapshot, nextEpoch);
-                snapshot = StateReducer.accept(snapshot, new ObservationEvent(id, nextEpoch,
-                        Attribute.CONNECTION, ConnectionState.DISCONNECTED, Source.SYSTEM, now));
-                changed = snapshot;
             }
             if (changed != null) {
                 // Keep the local copy fresh even when only state timer work follows.

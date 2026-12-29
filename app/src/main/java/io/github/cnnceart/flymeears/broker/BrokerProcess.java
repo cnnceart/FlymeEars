@@ -2,9 +2,12 @@ package io.github.cnnceart.flymeears.broker;
 
 import android.content.Context;
 import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
 import io.github.cnnceart.flymeears.BuildConfig;
 import io.github.cnnceart.flymeears.core.CommandResult;
 import io.github.cnnceart.flymeears.core.DeviceSnapshot;
+import io.github.cnnceart.flymeears.ipc.BrokerContract;
 import io.github.cnnceart.flymeears.ipc.CommandResultParcel;
 import io.github.cnnceart.flymeears.ipc.DeviceSnapshotParcel;
 import io.github.cnnceart.flymeears.oppo.OppoEncoAdapter;
@@ -27,8 +30,9 @@ import java.util.List;
 /** Process singleton: one broker, one fact source, one ordered event log for provider clients. */
 final class BrokerProcess {
     private static final int MAX_EVENTS = 1024;
-    private static final String AUTHORITY = BuildConfig.APPLICATION_ID + ".broker";
-    private static final Uri EVENTS_URI = Uri.parse("content://" + AUTHORITY + "/events");
+    private static final Uri EVENTS_URI = BrokerContract.eventsUri(BuildConfig.APPLICATION_ID);
+    private static final Uri AUDIO_ACTIONS_URI =
+            BrokerContract.audioActionsUri(BuildConfig.APPLICATION_ID);
     private static BrokerProcess instance;
 
     private final Context context;
@@ -57,11 +61,18 @@ final class BrokerProcess {
                 new QueuedAudioController(audioActions, 4_000L), new AndroidStateStore(this.context));
         this.broker.addListener(fanout);
         this.audioActions.setOnEnqueue(() -> {
-            try { context.getContentResolver().notifyChange(EVENTS_URI, null); }
+            try { context.getContentResolver().notifyChange(AUDIO_ACTIONS_URI, null); }
             catch (Throwable ignored) { }
         });
         this.facts = new AndroidFactSource(this.context, broker);
         this.facts.start();
+        BrokerVisibility.grantToHosts(this.context);
+        // A provider process can be recreated by a host call after death. Wake all surviving
+        // observers so every host resynchronises (BrokerClient snaps its cursor on a log gap).
+        new Handler(Looper.getMainLooper()).post(() -> {
+            try { this.context.getContentResolver().notifyChange(EVENTS_URI, null); }
+            catch (Throwable ignored) { }
+        });
     }
 
     static synchronized BrokerProcess get(Context context) {
@@ -78,7 +89,7 @@ final class BrokerProcess {
     }
 
     void refreshFacts() {
-        try { facts.refresh(); } catch (Throwable ignored) { }
+        try { facts.refreshNow(); } catch (Throwable ignored) { }
     }
 
     long head() {
