@@ -117,12 +117,14 @@ public final class PopupLauncher {
     }
 
     private static Intent baseIntent(ClassLoader loader, Object mzfpDevice) {
-        // The dialog is a real Activity in the earphone package, so starting it from
-        // SystemUI needs NEW_TASK. Keep it out of recents so the transient dialog does not
-        // leave a background task card; avoid MULTIPLE_TASK unless isolation is required.
+        // The dialog is a real Activity in the earphone package, so starting it from SystemUI
+        // needs NEW_TASK. MULTIPLE_TASK isolates it from the earphone app's normal task: otherwise
+        // a background detail page would resurface when the dialog times out. The dedicated task
+        // is excluded from recents and removed when the dialog finishes.
         return new Intent()
                 .setClassName(PACKAGE, ACTIVITY)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                        | Intent.FLAG_ACTIVITY_MULTIPLE_TASK
                         | Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS)
                 .putExtra("DIALOG_TYPE_KEY", 1)
                 .putExtra("MZFP_DEVICE_KEY", (Parcelable) mzfpDevice)

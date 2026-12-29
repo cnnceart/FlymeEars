@@ -11,8 +11,6 @@ import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
@@ -24,10 +22,6 @@ import java.lang.reflect.Method;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.lang.ref.WeakReference;
 import io.github.cnnceart.flymeears.core.DeviceSnapshot;
 import io.github.cnnceart.flymeears.host.CardNameRewriter;
 import io.github.cnnceart.flymeears.host.HostSymbol;
@@ -38,7 +32,7 @@ import io.github.libxposed.api.XposedModule;
 
 /**
  * Visual projection hooks in the earphone host process: detail hero art, scan row icons,
- * native popup artwork/charging/close behavior, and the device-center name rewrite.
+ * native popup artwork/charging, and the device-center name rewrite.
  * All decisions come from {@link MeizuHostSession}; unmanaged devices stay untouched.
  */
 public final class MeizuVisualHooks {
@@ -49,9 +43,6 @@ public final class MeizuVisualHooks {
     private static final int HERO_ART_NAME_TAG = 0x0f1e0005;
 
     private static volatile MeizuHostSession session;
-    private static final ConcurrentHashMap<String, WeakReference<Activity>> POPUP_BY_MAC =
-            new ConcurrentHashMap<>();
-    private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
     private static boolean installed;
     private static ClassLoader installedLoader;
@@ -74,7 +65,6 @@ public final class MeizuVisualHooks {
         step("scan-icon", () -> installScanIcon(module, loader, profile));
         step("popup-visual", () -> installPopup(module, loader, profile));
         step("card-name", () -> installCardName(module, loader, profile));
-        installPopupLifecycle(session);
         Log.i(TAG, "visual hooks: 安装完成 profile=" + profile.profileId());
     }
 
@@ -264,19 +254,6 @@ public final class MeizuVisualHooks {
             }
             return result;
         });
-
-        Class<?> dialogClass = Class.forName(
-                profile.require(HostSymbol.POPUP_ACTIVITY_CLASS), false, loader);
-        Method onDestroy = HostReflect.declaredMethod(dialogClass, "onDestroy");
-        module.hook(onDestroy).intercept(chain -> {
-            Object result = chain.proceed();
-            Object self = chain.getThisObject();
-            for (Map.Entry<String, WeakReference<Activity>> entry : POPUP_BY_MAC.entrySet()) {
-                Activity activity = entry.getValue().get();
-                if (activity == null || activity == self) POPUP_BY_MAC.remove(entry.getKey(), entry.getValue());
-            }
-            return result;
-        });
     }
 
     private static void applyPopup(MeizuHostSession hostSession, Object fragment, View root) {
@@ -322,8 +299,6 @@ public final class MeizuVisualHooks {
             ((TextView) nameView).setText(projection.name());
         }
 
-        Activity activity = unwrapActivity(root.getContext());
-        if (activity != null) POPUP_BY_MAC.put(mac.toUpperCase(Locale.ROOT), new WeakReference<>(activity));
         Log.i(TAG, "popup visual: 已投影弹窗 mac=" + mac + " left=" + left + " right=" + right + " box=" + box);
     }
 
@@ -365,38 +340,6 @@ public final class MeizuVisualHooks {
         if (root == null) return null;
         int id = root.getResources().getIdentifier(idName, "id", EARPHONE_PACKAGE);
         return id == 0 ? null : root.findViewById(id);
-    }
-
-    private static void installPopupLifecycle(MeizuHostSession hostSession) {
-        hostSession.addListener(new MeizuHostSession.Listener() {
-            @Override public void onSnapshot(DeviceSnapshot snapshot) {
-                if (snapshot == null) return;
-                String key = snapshot.id().address().toUpperCase(Locale.ROOT);
-                WeakReference<Activity> ref = POPUP_BY_MAC.get(key);
-                if (ref == null) return;
-                if (!hostSession.isConnected(snapshot.id().address())) closeTracked(key, ref);
-            }
-
-            @Override public void onConnectionChanged(boolean connected) {
-                if (!connected) {
-                    for (Map.Entry<String, WeakReference<Activity>> entry : POPUP_BY_MAC.entrySet()) {
-                        closeTracked(entry.getKey(), entry.getValue());
-                    }
-                }
-            }
-        });
-    }
-
-    private static void closeTracked(String key, WeakReference<Activity> ref) {
-        Activity activity = ref.get();
-        POPUP_BY_MAC.remove(key, ref);
-        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
-        MAIN.post(() -> {
-            if (!activity.isFinishing() && !activity.isDestroyed()) {
-                Log.i(TAG, "popup visual: 受管设备断开，关闭弹窗 " + key);
-                activity.finish();
-            }
-        });
     }
 
     // ------------------------------------------------------------------ card full name

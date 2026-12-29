@@ -13,7 +13,8 @@
 - 宿主客户端每 30 秒做一次只读存活探测，Broker 进程重建时发送一次启动唤醒，使模块被回收或重建后宿主无需用户操作即可重新同步快照。
 - 支持通过文件管理器/系统安装器直接安装：模块启动时向宿主包授予 `BrokerProvider` 的只读 URI 权限，满足 Android 自动包可见性，不再需要 `adb install --force-queryable` 或 `-g`。
 - 设置页支持首次授权（申请「附近设备」权限、清除 stopped 状态后显式刷新设备列表）；使用 `MAIN/INFO` 与 `de.robv.android.xposed.category.MODULE_SETTINGS` 入口，不注册桌面 `LAUNCHER`，可从 LSPosed 模块页打开，不再显示独立桌面图标。移除未使用的 `BLUETOOTH_SCAN` 权限申请。
-- 原生连接弹窗以 `FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS` 启动，避免临时弹窗在最近任务中留下后台任务卡。
+- 原生连接弹窗在独立的隐藏任务中启动（`NEW_TASK | MULTIPLE_TASK | EXCLUDE_FROM_RECENTS`），任务随弹窗结束回收；既不留最近任务卡，也不会在弹窗收起后把后台详情页带回前台。
+- 移除宿主侧在收到快照时主动 `finish()` 原生弹窗的逻辑，改由原生弹窗自行收起，避免其延迟 `dismiss()` 在 fragment 脱离管理器后触发致命异常。
 - 更新安装/升级/故障排查文档与宿主失败提示，去掉 adb 强制参数指引。
 
 ### 撤回
